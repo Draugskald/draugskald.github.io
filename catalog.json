@@ -1,0 +1,83 @@
+{
+  "timezone": "Europe/Prague",
+  "offers": [
+    {
+      "id": "svetlo-na-prahu",
+      "enabled": true,
+      "window": {
+        "type": "advent"
+      },
+      "priority": 50,
+      "title": {
+        "cs": "Světlo na prahu",
+        "en": "Světlo na prahu"
+      },
+      "label": {
+        "cs": "Adventní dárek",
+        "en": "Advent gift"
+      },
+      "description": {
+        "cs": "Sedm nevydaných skladeb ve WAV a čtrnáct tapet. Vánoční album zdarma, bez platební karty.",
+        "en": "Seven unreleased songs in WAV and fourteen wallpapers. A free Czech Christmas album, no card needed."
+      },
+      "cta": {
+        "cs": "Získat album zdarma",
+        "en": "Get the free album"
+      },
+      "cover": "assets/svetlo.webp",
+      "url": "https://draugskald.gumroad.com/l/pytskx?utm_source=draugskald-hub&utm_medium=link-in-bio&utm_campaign=svetlo-na-prahu"
+    },
+    {
+      "id": "collector-slot",
+      "enabled": false,
+      "priority": 100
+    }
+  ],
+  "evergreen": {
+    "id": "evergreen",
+    "enabled": false
+  },
+  "subscribe": "https://draugskald.gumroad.com/subscribe",
+  "amazon": [
+    {
+      "id": "midgardr",
+      "enabled": true,
+      "title": "Miðgarðr",
+      "url": "https://www.amazon.com/dp/B0HCLV9T6W"
+    },
+    {
+      "id": "muspellheimr",
+      "enabled": true,
+      "title": "Múspellheimr",
+      "cover": "assets/muspellheimr.webp",
+      "url": "https://www.amazon.com/dp/B0HPTN28LR"
+    },
+    {
+      "id": "aesir-en",
+      "enabled": true,
+      "title": "Æsir in a different tongue",
+      "cover": "assets/aesir.webp",
+      "url": "https://www.amazon.com/dp/B0HN5NZX9H"
+    },
+    {
+      "id": "amazon-next",
+      "enabled": false
+    }
+  ],
+  "merch": {
+    "id": "merch",
+    "enabled": false,
+    "title": "Fourthwall"
+  },
+  "listen": [
+    {
+      "title": "Spotify",
+      "url": "https://open.spotify.com/artist/490IFbjTWC9wMBrlzPSQjF"
+    },
+    {
+      "title": "Apple Music",
+      "url": "https://music.apple.com/us/artist/draugskald/6771764999"
+    }
+  ],
+  "monogram": "assets/monogram.webp"
+}

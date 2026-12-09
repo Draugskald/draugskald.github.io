@@ -1,0 +1,31 @@
+name: Draugskald Pages
+on:
+  push:
+    branches: [main]
+    paths: ['catalog.json', 'site.js', 'style.css', 'assets/**', 'tools/**', '.github/workflows/pages.yml']
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: draugskald-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tools/site.test.cjs
+      - run: node tools/build.cjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v4
