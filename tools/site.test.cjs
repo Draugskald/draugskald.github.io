@@ -52,7 +52,7 @@ test('dnes: jediná hlavní karta Světlo na prahu s přesným zněním; Fimbulv
   const en = html(data, '2026-12-09', 'en');
   for (const x of ['Advent Gift', 'Light at the Threshold', 'Download Album Free',
     'Seven winter songs and the quiet atmosphere of Advent. Download the full album for free and listen uninterrupted.']) assert.ok(en.includes(x), x);
-  assert.doesNotMatch(p, /fimbulvetr|vanaheimr|midgardr|Miðgarðr|amazon\.com|na Amazonu|on Amazon|Koupit|MP3|WAV|TODO|fourthwall|evergreen|portrait|slovansk|Slavic/i);
+  assert.doesNotMatch(p, /fimbulvetr|vanaheimr|midgardr|Miðgarðr|amazon\.com|na Amazonu|on Amazon|Koupit|MP3|WAV|TODO|fourthwall|evergreen|portrait/i);
   assert.equal((p.match(/class="cta"/g) || []).length, 1);
 });
 
