@@ -1,10 +1,16 @@
-# Draugskald Pages
+# Draugskald – rozcestník
 
-Fan-facing page. Change public offers in `catalog.json`, not in the markup. Keep private links and assets out of this public repository even when an item is disabled.
+https://draugskald.github.io/ – jedna stránka pro návštěvníky ze sociálních sítí. Odkazy vedou jen na vlastnictví hudby (Gumroad, Amazon, merch) a audio přehrávače, nikdy zpět na sítě.
 
-- `enabled`: true only when the verified destination can be linked publicly.
-- `window`: `{"type":"advent"}` runs from the first Advent Sunday through December 24 in Prague. Use `{"type":"dates","from":"YYYY-MM-DD","through":"YYYY-MM-DD"}` for custom dates; both endpoints are inclusive, and one may be omitted.
-- `priority`: the highest active offer is featured. Other active offers go below it. A ready evergreen gift fills the featured slot when none are active. Until it has a public destination, the newsletter is the fallback.
-- `evergreen` and entries in `offers`: provide Czech and English `title`, `label`, `description`, and `cta`; optional `cover` under `assets/`.
-- Amazon and merch follow the same visibility rules, not the featured order. To activate a slot, add its verified URL and set `enabled: true`.
-- Build: `node --test tools/site.test.cjs && node tools/build.cjs`. Actions deploy on data and source changes and once a day. The page also evaluates local dates on load so delayed scheduled builds do not extend offers for visitors with JavaScript.
+**Obsah se mění jen v [`data/site.yaml`](data/site.yaml).** HTML se ručně neupravuje. Pravidla viditelnosti (`enabled`, `active_from`, `active_until`, `season`, `labels`, `TODO`) jsou popsaná v hlavičce souboru.
+
+Pořadí bloků je pevné: hlavička → hlavní karta → hudba napřímo (dárky a edice, Amazon) → merch → poslech → patička.
+
+- Hlavní karta je aktivní dárek s nejvyšší `priority`. Ostatní aktivní dárky jsou pod ní.
+- `evergreen_fallback` nastoupí, když neběží žádné sezónní okno.
+- Položka s hodnotou `TODO` se nezobrazí. Build ji vypíše jako varování v GitHub Actions.
+- Do stránky ani do `dist/` se nedostane nic vypnutého nebo budoucího (texty, odkazy ani obaly). Repo je ale veřejné, takže nezveřejněné obaly přidávej až s odkazem.
+
+Build a nasazení: GitHub Actions po každém pushi do `main` a denně v 00:05 UTC.
+
+Místně: `npm ci && npm test && npm run build`, nebo `node tools/build.cjs --day 2026-12-18 --out /tmp/nahled` pro náhled k jinému dni.

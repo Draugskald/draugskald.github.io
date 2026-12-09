@@ -1,87 +1,157 @@
 'use strict';
+// Logika rozcestníku sdílená buildem (Node) a prohlížečem. Obsah je jen v data/site.yaml.
 (function () {
-const copy = {
-  cs: {
-    tagline:'Temný severský a slovanský folk. Mytologické ságy vyprávěné hudbou.',
-    featured:'Aktuálně', own:'Hudba napřímo', editions:'Sběratelské edice a dárky', amazon:'Vybraná alba ze ságy', picks:'Tři vstupy do ságy: říše ohně, svět lidí a příběhy bohů v angličtině.', buy:'Pořídit album na Amazonu',
-    news:'Novinky e-mailem', signup:'Přihlásit se k odběru', newsdesc:'Nová hudba a sběratelské edice přímo do schránky.',
-    signupnote:'Přihlášení probíhá přes Gumroad. Odběr není podmínkou pro stažení dárků.',
-    store:'Oficiální merch', storecta:'Otevřít obchod', listen:'Poslechnout si celý katalog', ai:'Hudba a vizuály vznikají s využitím generativní AI pod vedením autora.',
-    description:'Temný folk a mytologie. Pořiď si alba napřímo nebo se přihlas k novinkám.'
-  },
-  en: {
-    tagline:'Dark Nordic and Slavic folk. Mythological sagas told through music.',
-    featured:'Featured', own:'Own the music', editions:'Collector’s editions and gifts', amazon:'Selected albums from the saga', picks:'Three ways into the saga: the realm of fire, the world of mortals, and tales of the gods in English.', buy:'Get the album on Amazon',
-    news:'Email updates', signup:'Subscribe for updates', newsdesc:'New music and collector’s editions, straight to your inbox.',
-    signupnote:'Sign-up is handled by Gumroad. You don’t need to subscribe to download a gift.',
-    store:'Official merch', storecta:'Visit the shop', listen:'Listen to the full catalogue', ai:'Music and artwork are created with generative AI under the artist’s direction.',
-    description:'Dark folk and mythology. Get the albums directly or subscribe for updates.'
-  }
-};
+const LANGS = ['cs', 'en'];
+const SOCIAL = /(^|\.)(facebook\.com|fb\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|linktr\.ee)(\/|$)/i;
+
 const esc = s => String(s ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
-const day = (t,zone='Europe/Prague') => {
-  const values=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(t).map(p=>[p.type,p.value]));
-  return [values.year,values.month,values.day].join('-');
+
+// Kalendářní den (RRRR-MM-DD) v daném časovém pásmu.
+const day = (t, zone = 'Europe/Prague') => {
+  const v = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'})
+    .formatToParts(t).map(p => [p.type, p.value]));
+  return `${v.year}-${v.month}-${v.day}`;
 };
+
+// 1. adventní neděle = čtvrtá neděle před 25. 12.
 const adventStart = year => {
-  const d=new Date(Date.UTC(year,11,24));
-  d.setUTCDate(24-d.getUTCDay()-21);
-  return d.toISOString().slice(0,10);
+  const d = new Date(Date.UTC(year, 11, 25));
+  d.setUTCDate(25 - (d.getUTCDay() || 7) - 21);
+  return d.toISOString().slice(0, 10);
 };
+
 const language = x => /^(cs|sk)(?:-|$)/i.test(x || '') ? 'cs' : 'en';
-function isLive(row, today) {
-  if (!row?.enabled || !row.url) return false;
-  const w=row.window;
-  if (!w) return true;
-  if (w.type === 'advent') {
-    const y=Number(today.slice(0,4)); return today>=adventStart(y) && today<=y+'-12-24';
+
+const isTodo = v => typeof v === 'string' && /^\s*TODO\b/i.test(v);
+const hasTodo = v => isTodo(v) || (v && typeof v === 'object' && Object.values(v).some(hasTodo));
+
+// Okno platnosti položky k danému dni: {live, until} (until = poslední den, kdy se má položka ukazovat, nebo null).
+function window_(item, today) {
+  const year = Number(today.slice(0, 4));
+  let until = null;
+  if (item.active_from && today < item.active_from) return {live: false, until};
+  if (item.active_until) {
+    if (today > item.active_until) return {live: false, until};
+    until = item.active_until;
   }
-  if (w.type === 'dates') return (!w.from || today>=w.from) && (!w.through || today<=w.through);
-  return false;
+  const s = item.season;
+  if (s === 'advent') {
+    const end = `${year}-12-25`;
+    if (today < adventStart(year) || today > end) return {live: false, until};
+    until = until && until < end ? until : end;
+  } else if (s && typeof s === 'object') {
+    const md = today.slice(5);
+    let end;
+    if (s.from <= s.through) {
+      if (md < s.from || md > s.through) return {live: false, until};
+      end = `${year}-${s.through}`;
+    } else if (md >= s.from) {
+      end = `${year + 1}-${s.through}`;
+    } else if (md <= s.through) {
+      end = `${year}-${s.through}`;
+    } else return {live: false, until};
+    until = until && until < end ? until : end;
+  }
+  return {live: true, until};
 }
-function selection(data,today) {
-  const active=data.offers.filter(o=>isLive(o,today)).sort((a,b)=>(b.priority??0)-(a.priority??0));
-  const hero=active.shift() || (isLive(data.evergreen,today) ? data.evergreen : null);
-  return {hero, offers:active, amazon:data.amazon.filter(o=>isLive(o,today)), merch:isLive(data.merch,today) ? data.merch : null};
+
+const isLive = (item, today) => !!item && item.enabled === true && !hasTodo(item) && window_(item, today).live;
+
+// Štítek platný k danému dni: poslední záznam, jehož „from“ už nastal.
+function label(item, today) {
+  const valid = (item.labels || []).filter(l => !l.from || l.from <= today);
+  const l = valid.sort((a, b) => (a.from || '').localeCompare(b.from || '')).pop();
+  return l ? {cs: l.cs, en: l.en} : null;
 }
-const icon='<span aria-hidden="true">↗</span>';
-function render(data,today,lang) {
-  const c=copy[lang]; const items=selection(data,today);
-  const local=s=>esc(typeof s==='object'?s?.[lang]:s);
-  const link=(url, title,cls='button')=>'<a class="'+cls+'" href="'+esc(url)+'">'+title+icon+'</a>';
-  const cover=o=>o.cover?'<img class="cover" width="480" height="480" src="'+esc(o.cover)+'" alt="">':'';
-  const gift=o=>'<article class="offer '+(o.cover?'with-cover':'')+'" data-offer="'+esc(o.id)+'"><div><p class="eyebrow">'+local(o.label)+'</p><h3>'+local(o.title)+'</h3><p class="body">'+local(o.description)+'</p>'+link(o.url,local(o.cta),'button primary')+'</div>'+cover(o)+'</article>';
-  const news=()=>'<article class="offer news"><div><h3>'+c.news+'</h3><p class="body">'+c.newsdesc+'</p>'+link(data.subscribe,c.signup,'button primary')+'<p class="fine">'+c.signupnote+'</p></div></article>';
-  return '<header><nav class="language" aria-label="Language"><a href="?lang=cs" lang="cs" data-lang="cs" '+(lang==='cs'?'aria-current="true"':'')+'>CZ</a><a href="?lang=en" lang="en" data-lang="en" '+(lang==='en'?'aria-current="true"':'')+'>EN</a></nav><h1><img src="assets/wordmark.webp" width="270" height="62" alt="Draugskald"></h1><p>'+c.tagline+'</p></header>'+
-  '<section aria-labelledby="featured"><h2 id="featured">'+c.featured+'</h2>'+(items.hero?gift(items.hero):news())+'</section>'+
-  '<section aria-labelledby="own"><h2 id="own">'+c.own+'</h2>'+
-  (items.offers.length?'<h3 class="subheading">'+c.editions+'</h3><div class="stack">'+items.offers.map(gift).join('')+'</div>':'')+
-  (items.amazon.length?'<h3 class="subheading">'+c.amazon+'</h3><p class="album-intro">'+c.picks+'</p><div class="stack">'+items.amazon.map(o=>'<a class="purchase" href="'+esc(o.url)+'">'+cover(o)+'<span><strong>'+local(o.title)+'</strong>'+(o.description?'<small>'+local(o.description)+'</small>':'')+'<span class="album-action">'+c.buy+'</span></span>'+icon+'</a>').join('')+'</div>':'')+'</section>'+
-  (items.merch?'<section aria-labelledby="merch"><h2 id="merch">'+c.store+'</h2><article class="offer"><div><h3>'+local(items.merch.title)+'</h3>'+link(items.merch.url,c.storecta,'button primary')+'</div></article></section>':'')+
-  (items.hero?'<section aria-labelledby="updates"><h2 id="updates">'+c.news+'</h2>'+news()+'</section>':'')+
-  '<section class="listening" aria-labelledby="listen"><h2 id="listen">'+c.listen+'</h2><div>'+data.listen.map(o=>link(o.url,esc(o.title),'quiet')).join('')+'</div></section>'+
-  '<footer>'+ (data.monogram?'<img src="'+esc(data.monogram)+'" width="80" height="36" alt="DD">':'')+'<p>'+c.ai+'</p></footer>';
-}
-if(typeof module!=='undefined') module.exports={copy,day,adventStart,language,isLive,selection,render};
-if(typeof document!=='undefined') {
-  const state=JSON.parse(document.getElementById('catalog').textContent);
-  const main=document.querySelector('main');
-  const pref=()=>{try{return localStorage.getItem('ds-language')}catch{return null}};
-  const requested=new URL(location.href).searchParams.get('lang');
-  let chosen=['cs','en'].includes(requested)?requested:['cs','en'].includes(pref())?pref():language(navigator.language);
-  const paint=()=>{
-    document.documentElement.lang=chosen;
-    document.querySelector('meta[name=description]').content=copy[chosen].description;
-    main.innerHTML=render(state,day(new Date(),state.timezone),chosen);
+
+// Veřejná data k danému dni: jen položky, které se mají ukázat. Nic jiného se do stránky nedostane.
+function resolve(data, today) {
+  const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
+  const card = o => ({...pick(o, ['id', 'price', 'title', 'description', 'cta', 'cover', 'url']), label: label(o, today), until: window_(o, today).until});
+  const g = data.gifts || {};
+  const live = (g.items || []).filter(o => isLive(o, today));
+  const seasonal = live.some(o => o.season);
+  if (!seasonal && isLive(g.evergreen_fallback, today)) live.push(g.evergreen_fallback);
+  live.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+  const amazon = data.amazon?.enabled ? (data.amazon.albums || []).filter(o => isLive(o, today)) : [];
+  return {
+    day: today,
+    site: data.site,
+    texts: {...data.texts, ai_disclaimer: data.footer.ai_disclaimer},
+    gifts: live.map(card),
+    amazon: amazon.map(o => ({...pick(o, ['id', 'title', 'description', 'cover', 'url']), until: window_(o, today).until})),
+    merch: isLive(data.merch, today) ? {...pick(data.merch, ['id', 'title', 'description', 'url']), until: window_(data.merch, today).until} : null,
+    listen: data.listen || []
   };
-  if(chosen!=='cs' || day(new Date(),state.timezone)!==main.dataset.day) paint();
-  main.addEventListener('click',e=>{
-    const a=e.target.closest('a[data-lang]');
-    if(!a || e.button!==0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    e.preventDefault(); chosen=a.dataset.lang;
-    try{localStorage.setItem('ds-language',chosen)}catch{}
-    const url=new URL(location.href); url.searchParams.set('lang',chosen); history.replaceState(null,'',url);
-    paint(); main.querySelector('[data-lang="'+chosen+'"]').focus();
+}
+
+// Položky s hodnotou TODO, které by jinak šly na stránku (pro varování v buildu).
+function pending(data) {
+  const all = [...(data.gifts?.items || []), data.gifts?.evergreen_fallback, ...(data.amazon?.albums || []), data.merch];
+  return all.filter(o => o && o.enabled === true && hasTodo(o))
+    .map(o => `${o.id}${o.active_from ? ' (od ' + o.active_from + ')' : ''}: ` +
+      Object.entries(o).filter(([, v]) => hasTodo(v)).map(([k]) => k).join(', '));
+}
+
+const arrow = '<span aria-hidden="true">↗</span>';
+
+function render(pub, today, lang) {
+  const t = k => esc(typeof pub.texts[k] === 'object' ? pub.texts[k][lang] : pub.texts[k]);
+  const loc = v => esc(v && typeof v === 'object' ? v[lang] : v);
+  const current = o => !o.until || today <= o.until;   // pojistka v prohlížeči, kdyby se denní build zpozdil
+  const gifts = pub.gifts.filter(current), amazon = pub.amazon.filter(current);
+  const merch = pub.merch && current(pub.merch) ? pub.merch : null;
+  const cover = o => o.cover ? `<img class="cover" width="480" height="480" src="${esc(o.cover)}" alt="">` : '';
+  const gift = (o, hero) => {
+    const eyebrow = [o.label && loc(o.label), o.price && esc(o.price)].filter(Boolean).join(' · ');
+    return `<article class="offer${o.cover ? ' with-cover' : ''}${hero ? ' hero' : ''}" data-offer="${esc(o.id)}"><div>` +
+      (eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : '') + `<h3>${loc(o.title)}</h3>` +
+      (o.description ? `<p class="body">${loc(o.description)}</p>` : '') +
+      `<a class="button primary" href="${esc(o.url)}">${loc(o.cta)}${arrow}</a></div>${cover(o)}</article>`;
+  };
+  const [hero, ...rest] = gifts;
+  const nav = LANGS.map(l => `<a href="?lang=${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${l === 'cs' ? 'CZ' : 'EN'}</a>`).join('');
+  return `<header><nav class="language" aria-label="Language">${nav}</nav>` +
+    `<h1><img src="${esc(pub.site.wordmark)}" width="270" height="62" alt="Draugskald"></h1><p>${t('tagline')}</p></header>` +
+    (hero ? `<section aria-labelledby="featured"><h2 id="featured">${t('featured')}</h2>${gift(hero, true)}</section>` : '') +
+    (rest.length || amazon.length ? `<section aria-labelledby="own"><h2 id="own">${t('own')}</h2>` +
+      (rest.length ? `<h3 class="subheading">${t('gifts')}</h3><div class="stack">${rest.map(o => gift(o, false)).join('')}</div>` : '') +
+      (amazon.length ? `<h3 class="subheading">${t('amazon')}</h3><div class="stack">` + amazon.map(o =>
+        `<a class="purchase" href="${esc(o.url)}" data-album="${esc(o.id)}">${cover(o)}<span><strong>${loc(o.title)}</strong>` +
+        (o.description ? `<small>${loc(o.description)}</small>` : '') + `<span class="album-action">${t('amazon_cta')}</span></span>${arrow}</a>`).join('') + '</div>' : '') +
+      '</section>' : '') +
+    (merch ? `<section aria-labelledby="merch"><h2 id="merch">${t('merch')}</h2><article class="offer" data-offer="merch"><div>` +
+      (merch.title ? `<h3>${loc(merch.title)}</h3>` : '') + (merch.description ? `<p class="body">${loc(merch.description)}</p>` : '') +
+      `<a class="button primary" href="${esc(merch.url)}">${t('merch_cta')}${arrow}</a></div></article></section>` : '') +
+    `<section class="listening" aria-labelledby="listen"><h2 id="listen">${t('listen')}</h2><div>` +
+      pub.listen.map(o => `<a class="quiet" href="${esc(o.url)}">${esc(o.title)}${arrow}</a>`).join('') + '</div></section>' +
+    `<footer>${pub.site.monogram ? `<img src="${esc(pub.site.monogram)}" width="80" height="36" alt="">` : ''}<p>${t('ai_disclaimer')}</p></footer>`;
+}
+
+if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, render};
+if (typeof document !== 'undefined') {
+  const pub = JSON.parse(document.getElementById('site-data').textContent);
+  const main = document.querySelector('main');
+  const zone = 'Europe/Prague';
+  const saved = () => { try { return localStorage.getItem('ds-language'); } catch { return null; } };
+  const asked = new URL(location.href).searchParams.get('lang');
+  let chosen = LANGS.includes(asked) ? asked : LANGS.includes(saved()) ? saved() : language(navigator.language);
+  const paint = () => {
+    document.documentElement.lang = chosen;
+    const d = document.querySelector('meta[name=description]');
+    if (d) d.content = pub.texts.tagline[chosen];
+    main.innerHTML = render(pub, day(new Date(), zone), chosen);
+  };
+  if (chosen !== 'cs' || day(new Date(), zone) !== pub.day) paint();
+  main.addEventListener('click', e => {
+    const a = e.target.closest('a[data-lang]');
+    if (!a || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    chosen = a.dataset.lang;
+    try { localStorage.setItem('ds-language', chosen); } catch {}
+    const url = new URL(location.href); url.searchParams.set('lang', chosen); history.replaceState(null, '', url);
+    paint();
+    main.querySelector(`[data-lang="${chosen}"]`).focus();
   });
 }
 })();

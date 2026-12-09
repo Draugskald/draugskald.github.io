@@ -1,36 +1,128 @@
 'use strict';
-const fs=require('node:fs');
-const {day,render,copy}=require('../site.js');
-const data=require('../catalog.json');
-const root='dist';
-const local=x=>x&&['cs','en'].every(l=>typeof x[l]==='string'&&x[l].length>0);
-const url=x=>typeof x==='string'&&/^https:\/\//.test(x)&&!/(facebook\.com|instagram\.com|tiktok\.com|youtube\.com|linktr\.ee)/i.test(x);
-function check(o,offer=false) {
-  if (!o.enabled) return;
-  if(!url(o.url)) throw Error('Invalid public destination: '+o.id);
-  if(o.cover && (!/^assets\/[\w.-]+$/.test(o.cover)||!fs.existsSync(o.cover))) throw Error('Invalid cover: '+o.id);
-  if(offer && !['title','description','label','cta'].every(k=>local(o[k]))) throw Error('Translation incomplete: '+o.id);
-  if(o.window && !['advent','dates'].includes(o.window.type)) throw Error('Unknown window: '+o.id);
-  if(o.window?.type==='dates'){
-    const {from,through}=o.window;
-    const valid=s=>!s||(/^\d{4}-\d{2}-\d{2}$/.test(s)&&new Date(s).toISOString().slice(0,10)===s);
-    if((!from&&!through)||!valid(from)||!valid(through)||(from&&through&&from>through)) throw Error('Bad dates: '+o.id);
+// Sestaví dist/ z data/site.yaml. Do stránky se dostanou jen položky platné k dnešku (Europe/Prague).
+// Použití: node tools/build.cjs [--day RRRR-MM-DD] [--out složka]
+const fs = require('node:fs');
+const path = require('node:path');
+const yaml = require('js-yaml');
+const S = require('../site.js');
+
+const ROOT = path.join(__dirname, '..');
+
+function load(file = path.join(ROOT, 'data/site.yaml')) {
+  // CORE_SCHEMA: data jako 2026-12-18 zůstanou textem, ne objektem Date.
+  return yaml.load(fs.readFileSync(file, 'utf8'), {schema: yaml.CORE_SCHEMA});
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MD = /^\d{2}-\d{2}$/;
+const both = v => v && typeof v === 'object' && S.LANGS.every(l => typeof v[l] === 'string' && v[l].trim());
+const text = v => typeof v === 'string' ? v.trim() : both(v);
+const realDate = s => {
+  const d = DATE.test(s) && new Date(s + 'T00:00:00Z');
+  return !!d && !isNaN(d) && d.toISOString().slice(0, 10) === s;
+};
+
+// Kontrola dat. Chyby zastaví build (stránka zůstane v poslední dobré verzi); TODO jen skryje položku.
+function check(data, root = ROOT) {
+  const errors = [];
+  const err = (where, msg) => errors.push(`${where}: ${msg}`);
+  const url = (where, u) => {
+    if (S.isTodo(u)) return;
+    if (typeof u !== 'string' || !/^https:\/\/[^\s]+$/.test(u)) err(where, `odkaz musí být https: ${u}`);
+    else if (S.SOCIAL.test(new URL(u).hostname)) err(where, `odkaz na sociální síť je zakázaný: ${u}`);
+  };
+  const asset = (where, f) => {
+    if (f === undefined || S.isTodo(f)) return;
+    if (typeof f !== 'string' || !/^assets\/[\w.-]+$/.test(f) || !fs.existsSync(path.join(root, f))) err(where, `soubor neexistuje: ${f}`);
+  };
+  const item = (where, o, kind) => {
+    if (!o || typeof o !== 'object') return err(where, 'chybí');
+    if (typeof o.enabled !== 'boolean') err(where, 'enabled musí být true nebo false');
+    if (!o.enabled) return;                         // vypnutá položka se nekontroluje ani nezobrazí
+    if (typeof o.id !== 'string' || !o.id) err(where, 'chybí id');
+    for (const k of ['active_from', 'active_until']) if (o[k] !== undefined && !realDate(o[k])) err(where, `${k} není datum RRRR-MM-DD: ${o[k]}`);
+    if (o.active_from && o.active_until && o.active_from > o.active_until) err(where, 'active_from je po active_until');
+    if (o.season !== undefined && o.season !== 'advent' &&
+        !(o.season && MD.test(o.season.from) && MD.test(o.season.through))) err(where, 'season je „advent“ nebo {from: "MM-DD", through: "MM-DD"}');
+    url(where, o.url);
+    asset(where, o.cover);
+    if (S.hasTodo(o)) return;                       // nedoplněná položka: jen varování
+    if (kind === 'gift') {
+      for (const k of ['title', 'cta']) if (!both(o[k])) err(where, `${k} potřebuje cs i en`);
+      if (o.description !== undefined && !both(o.description)) err(where, 'description potřebuje cs i en');
+      for (const l of o.labels || []) {
+        if (!both(l)) err(where, 'štítek potřebuje cs i en');
+        if (l.from !== undefined && !realDate(l.from)) err(where, `štítek: from není datum: ${l.from}`);
+      }
+    } else if (kind === 'album') {
+      if (!text(o.title)) err(where, 'chybí title');
+      if (o.description !== undefined && !both(o.description)) err(where, 'description potřebuje cs i en');
+    }
+  };
+  if (typeof data?.timezone !== 'string') err('timezone', 'chybí');
+  for (const k of ['wordmark', 'monogram', 'share_image']) asset('site.' + k, data?.site?.[k]);
+  for (const k of ['tagline', 'featured', 'own', 'gifts', 'amazon', 'amazon_cta', 'merch', 'merch_cta', 'listen'])
+    if (!both(data?.texts?.[k]) || S.hasTodo(data.texts[k])) err('texts.' + k, 'potřebuje cs i en bez TODO');
+  if (!both(data?.footer?.ai_disclaimer) || S.hasTodo(data.footer.ai_disclaimer)) err('footer.ai_disclaimer', 'potřebuje cs i en bez TODO');
+  (data?.gifts?.items || []).forEach((o, i) => item(`gifts.items[${i}]`, o, 'gift'));
+  item('gifts.evergreen_fallback', data?.gifts?.evergreen_fallback, 'gift');
+  if (typeof data?.amazon?.enabled !== 'boolean') err('amazon.enabled', 'musí být true nebo false');
+  (data?.amazon?.albums || []).forEach((o, i) => item(`amazon.albums[${i}]`, o, 'album'));
+  item('merch', data?.merch, 'merch');
+  (data?.listen || []).forEach((o, i) => { if (!text(o.title)) err(`listen[${i}]`, 'chybí title'); url(`listen[${i}]`, o.url); if (S.isTodo(o.url)) err(`listen[${i}]`, 'TODO'); });
+  const ids = [...(data?.gifts?.items || []), ...(data?.amazon?.albums || [])].map(o => o?.id);
+  ids.filter((x, i) => ids.indexOf(x) !== i).forEach(x => err('id', `duplicitní id ${x}`));
+  return errors;
+}
+
+function page(pub, lang = 'cs') {
+  const json = JSON.stringify(pub).replace(/</g, '\\u003c');
+  const desc = esc(pub.texts.tagline[lang]);
+  return `<!doctype html>
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Draugskald</title><link rel="canonical" href="${esc(pub.site.url)}">
+<meta name="description" content="${desc}">
+<meta property="og:type" content="website"><meta property="og:title" content="Draugskald"><meta property="og:description" content="${desc}">
+<meta property="og:image" content="${esc(new URL(pub.site.share_image, pub.site.url).href)}">
+<link rel="stylesheet" href="style.css"><script defer src="site.js"></script></head>
+<body><main>${S.render(pub, pub.day, lang)}</main>
+<script type="application/json" id="site-data">${json}</script></body></html>
+`;
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
+
+// Soubory, které stránka k danému dni opravdu používá (do dist nejdou obaly budoucích ani vypnutých položek).
+function usedAssets(pub) {
+  const files = new Set(['assets/cuprum.ttf', 'assets/cuprum-OFL.txt', pub.site.wordmark, pub.site.monogram, pub.site.share_image]);
+  for (const o of [...pub.gifts, ...pub.amazon]) if (o.cover) files.add(o.cover);
+  return [...files].filter(Boolean);
+}
+
+function build({today, out = path.join(ROOT, 'dist'), data = load()} = {}) {
+  const errors = check(data);
+  if (errors.length) throw new Error('Chyby v data/site.yaml:\n- ' + errors.join('\n- '));
+  today = today || S.day(new Date(), data.timezone);
+  const pub = S.resolve(data, today);
+  fs.rmSync(out, {recursive: true, force: true});
+  fs.mkdirSync(path.join(out, 'assets'), {recursive: true});
+  for (const f of ['site.js', 'style.css', ...usedAssets(pub)]) fs.copyFileSync(path.join(ROOT, f), path.join(out, f));
+  fs.writeFileSync(path.join(out, 'index.html'), page(pub));
+  fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  return {pub, warnings: S.pending(data)};
+}
+
+if (require.main === module) {
+  const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
+  try {
+    const {pub, warnings} = build({today: arg('--day'), out: arg('--out')});
+    const gh = !!process.env.GITHUB_ACTIONS;
+    for (const w of warnings) console.log(gh ? `::warning title=Nedoplněno v data/site.yaml::${w}` : `VAROVÁNÍ (TODO, nezobrazeno): ${w}`);
+    console.log(`Stránka pro ${pub.day}: hlavní karta ${pub.gifts[0]?.id || '—'}, dárky ${pub.gifts.slice(1).map(o => o.id).join(', ') || '—'}, ` +
+      `Amazon ${pub.amazon.map(o => o.id).join(', ') || '—'}, merch ${pub.merch ? 'ano' : 'ne'}`);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
   }
 }
-for(const o of [...data.offers,data.evergreen]) check(o,true);
-for(const o of [...data.amazon,data.merch]) check(o);
-if(!url(data.subscribe)||data.listen.some(o=>!url(o.url))) throw Error('Invalid base data');
-const today=day(new Date(),data.timezone);
-const embedded=JSON.stringify(data).replace(/</g,'\\u003c');
-const out=`<!doctype html>
-<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Draugskald</title><link rel="canonical" href="https://draugskald.github.io/">
-<meta name="description" content="${copy.cs.description}">
-<meta property="og:type" content="website"><meta property="og:title" content="Draugskald"><meta property="og:description" content="${copy.cs.description}"><meta property="og:image" content="https://draugskald.github.io/assets/portrait.webp">
-<link rel="stylesheet" href="style.css"><script defer src="site.js"></script></head>
-<body><main data-day="${today}">${render(data,today,'cs')}</main>
-<script type="application/json" id="catalog">${embedded}</script></body></html>`;
-fs.rmSync(root,{recursive:true,force:true});fs.mkdirSync(root);
-for(const f of ['site.js','style.css','assets'])fs.cpSync(f,root+'/'+f,{recursive:true});
-fs.writeFileSync(root+'/index.html',out);fs.writeFileSync(root+'/.nojekyll','');
-console.log('Page generated for '+today);
+
+module.exports = {load, check, page, build, usedAssets};

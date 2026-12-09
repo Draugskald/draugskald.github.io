@@ -1,0 +1,12 @@
+{
+  "name": "draugskald-web",
+  "private": true,
+  "description": "Rozcestník Draugskald. Obsah jen v data/site.yaml, stránku sestaví tools/build.cjs.",
+  "scripts": {
+    "test": "node --test tools/site.test.cjs",
+    "build": "node tools/build.cjs"
+  },
+  "dependencies": {
+    "js-yaml": "4.1.0"
+  }
+}
