@@ -4,8 +4,9 @@
 #
 # Viditelnost položek (data v časovém pásmu Europe/Prague, obě hranice včetně):
 #   enabled: false             → položka se do stránky vůbec nedostane
-#   active_from: RRRR-MM-DD    → do tohoto dne se nedostane do stránky
-#   active_until: RRRR-MM-DD   → po tomto dni zmizí
+#   active_from: "RRRR-MM-DD"  → do tohoto dne se nedostane do stránky
+#   active_until: "RRRR-MM-DD" → po tomto dni zmizí
+#   hero_from: "RRRR-MM-DD"    → od tohoto dne smí být hlavní kartou (do té doby jen pod ní)
 #   season: advent             → každý rok od 1. adventní neděle do 25. 12.
 #   season: {from: "MM-DD", through: "MM-DD"} → pevné sezónní okno každý rok (může přes Nový rok)
 #   labels: seznam {from, cs, en} → štítek karty se přepne podle data
@@ -18,54 +19,54 @@ site:
   url: https://draugskald.github.io/
   wordmark: assets/wordmark.webp
   monogram: assets/monogram.webp
-  share_image: assets/portrait.webp
+  email: draugskaldmusic@gmail.com
 
 texts:
   tagline:
-    cs: Temný severský a slovanský folk. Mytologické ságy vyprávěné hudbou.
-    en: Dark Nordic and Slavic folk. Mythological sagas told through music.
+    cs: Temný severský folk a hudební příběhy ze světa starých mýtů.
+    en: Dark Nordic folk and musical tales woven from ancient myths.
   featured: {cs: Aktuálně, en: Featured}
   own: {cs: Hudba napřímo, en: Own the music}
-  gifts: {cs: Sběratelské edice a dárky, en: Collector’s editions and gifts}
-  amazon: {cs: Alba v MP3 na Amazonu, en: MP3 albums on Amazon}
-  amazon_cta: {cs: Koupit MP3 na Amazonu, en: Buy the MP3 on Amazon}
+  gifts: {cs: Další dary a edice, en: More gifts and editions}
   merch: {cs: Oficiální merch, en: Official merch}
   merch_cta: {cs: Otevřít obchod, en: Visit the shop}
   listen: {cs: Poslech, en: Listen}
+  # amazon a amazon_cta jsou potřeba, až se sekce Amazon zapne (s kurátorským kritériem výběru)
 
-# Blok 2 + 3: dárky a sběratelské edice (Gumroad).
-# Nahoře jako hlavní karta je vždy jen jedna – aktivní položka s nejvyšší prioritou; ostatní aktivní jsou pod ní v bloku 3.
+# Dary a sběratelské edice (Gumroad). Nahoře je vždy jen jedna hlavní karta: aktivní položka
+# s nejvyšší prioritou, která už smí být nahoře (hero_from). Ostatní aktivní jsou pod ní.
 gifts:
   items:
+    - id: svetlo-na-prahu
+      enabled: true
+      season: advent
+      priority: 50
+      labels:
+        - {cs: Adventní dar, en: Advent Gift}
+      title: {cs: Světlo na prahu, en: Light at the Threshold}
+      description:
+        cs: Sedm zimních písní a klidná atmosféra adventu. Stáhni si celé album zdarma a poslechni si ho v klidu bez reklam.
+        en: Seven winter songs and the quiet atmosphere of Advent. Download the full album for free and listen uninterrupted.
+      cta: {cs: Stáhnout album zdarma, en: Download Album Free}
+      cover: assets/svetlo.webp
+      url: https://draugskald.gumroad.com/l/pytskx
+
+    # 18. 12. 2026 vychází jen pro e-mailovou databázi; veřejně na rozcestníku až od 1. 1. 2027.
     - id: fimbulvetr
       enabled: true
-      active_from: 2026-12-18
+      active_from: "2027-01-01"
+      hero_from: "2027-01-01"
       priority: 100
       price: 16 €+
       labels:
-        - {from: 2026-12-18, cs: Přednostní přístup, en: Early access}
-        - {from: 2027-01-01, cs: Sběratelská edice, en: Collector’s edition}
+        - {cs: Sběratelská edice, en: Collector’s edition}
       title: {cs: Fimbulvetr, en: Fimbulvetr}
       cta: {cs: Pořídit sběratelskou edici, en: Get the collector’s edition}
       url: TODO odkaz na produkt Fimbulvetr na Gumroadu
       # description: {cs: …, en: …}            # nepovinné
       # cover: assets/fimbulvetr.webp           # nepovinné; soubor přidat až s odkazem (repo je veřejné)
 
-    - id: svetlo-na-prahu
-      enabled: true
-      season: advent
-      priority: 50
-      labels:
-        - {cs: Adventní dárek, en: Advent gift}
-      title: {cs: Světlo na prahu, en: Světlo na prahu}
-      description:
-        cs: "Na dlouhé zimní večery: sedm písní o adventních tradicích a světle ve tmě. K albu patří i čtrnáct ilustrovaných tapet na mobil a plochu."
-        en: "For long winter nights: seven songs about Advent traditions and light in the dark. Includes fourteen illustrated wallpapers for phone and desktop."
-      cta: {cs: Získat album zdarma, en: Get the free album}
-      cover: assets/svetlo.webp
-      url: https://draugskald.gumroad.com/l/pytskx?utm_source=draugskald-hub&utm_medium=link-in-bio&utm_campaign=svetlo-na-prahu
-
-  # Menší stálý dárek: nastoupí, když neběží žádné sezónní okno.
+  # Menší stálý dar mimo sezónu. Vypnutý: na stránce nesmí být prázdný formulář ani slepý odkaz.
   evergreen_fallback:
     id: evergreen
     enabled: false
@@ -76,9 +77,9 @@ gifts:
     cta: {cs: TODO tlačítko, en: TODO button}
     url: TODO odkaz na Gumroad
 
-# Blok 3: přímý nákup MP3 alb. Celou sekci vypne amazon.enabled: false.
+# Alba na Amazonu: skrytá, dokud nebude kurátorské kritérium, co doporučit novému posluchači a proč.
 amazon:
-  enabled: true
+  enabled: false
   albums:
     - id: aesir-en
       enabled: true
@@ -94,30 +95,28 @@ amazon:
       url: https://www.amazon.com/dp/B0HPTN28LR
     - id: vanaheimr-en
       enabled: true
-      active_from: 2026-12-18
+      active_from: "2026-12-18"
       title: "Vanaheimr: In a Different Tongue"
       url: TODO odkaz na album na Amazonu (známý až po vydání)
-      # cover: assets/vanaheimr.webp            # nepovinné; přidat s odkazem
-    - id: midgardr                              # na stránce do 9. 12. 2026, v zadání rozcestníku není
+    - id: midgardr
       enabled: false
       title: Miðgarðr
       description: {cs: Svět lidí. Severské mýty z lidské strany., en: The human world. Norse myths from the mortal side.}
       cover: assets/midgardr.webp
       url: https://www.amazon.com/dp/B0HCLV9T6W
 
-# Blok 4: oficiální merch (Fourthwall). Skrytý, dokud merch není veřejný.
+# Oficiální merch (Fourthwall). Skrytý, dokud merch není veřejný.
 merch:
   id: merch
   enabled: false
   url: TODO odkaz na obchod Fourthwall
 
-# Blok 5: tichý poslech – jen audio přehrávače.
+# Tichý poslech úplně dole – jen audio přehrávače.
 listen:
   - {title: Spotify, url: "https://open.spotify.com/artist/490IFbjTWC9wMBrlzPSQjF"}
   - {title: Apple Music, url: "https://music.apple.com/us/artist/draugskald/6771764999"}
 
-# Blok 6: patička.
 footer:
   ai_disclaimer:
-    cs: Texty jsou psané ručně podle pramenů, výběr a mastering dělá autor. Hudba a obrazy vznikají s pomocí generativní AI.
-    en: Lyrics are handwritten from historical sources; selection and mastering are done by the artist. Music and artwork are created with generative AI.
+    cs: Texty, mytologické prameny, výběr i zvukový mastering vznikají ručně. Hudební a obrazová podoba vzniká s pomocí AI nástrojů.
+    en: Lyrics, mythological sources, curation, and mastering are crafted by hand. Music and visuals are created with the help of AI tools.

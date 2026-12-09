@@ -43,51 +43,73 @@ test('pevné sezónní okno MM-DD i přes Nový rok', () => {
   assert.equal(S.isLive({enabled: true, season: {from: '03-01', through: '03-31'}}, '2027-03-15'), true);
 });
 
-test('dnes: hlavní karta Světlo na prahu, Fimbulvetr ani Vanaheimr ve stránce nejsou', () => {
+test('dnes: jediná hlavní karta Světlo na prahu s přesným zněním; Fimbulvetr, Amazon ani merch ve stránce nejsou', () => {
   const p = page(data, '2026-12-09');
-  assert.equal(S.resolve(data, '2026-12-09').gifts[0].id, 'svetlo-na-prahu');
-  assert.doesNotMatch(p, /fimbulvetr|vanaheimr|midgardr|Miðgarðr|TODO|fourthwall|evergreen/i);
-  assert.equal((p.match(/class="offer with-cover hero"/g) || []).length, 1);
+  assert.equal((p.match(/<article class="hero"/g) || []).length, 1);
+  assert.match(p, /Adventní dar/);
+  assert.match(p, /Sedm zimních písní a klidná atmosféra adventu\. Stáhni si celé album zdarma a poslechni si ho v klidu bez reklam\./);
+  assert.match(p, /href="https:\/\/draugskald\.gumroad\.com\/l\/pytskx">Stáhnout album zdarma</);
+  const en = html(data, '2026-12-09', 'en');
+  for (const x of ['Advent Gift', 'Light at the Threshold', 'Download Album Free',
+    'Seven winter songs and the quiet atmosphere of Advent. Download the full album for free and listen uninterrupted.']) assert.ok(en.includes(x), x);
+  assert.doesNotMatch(p, /fimbulvetr|vanaheimr|midgardr|Miðgarðr|amazon\.com|na Amazonu|on Amazon|Koupit|MP3|WAV|TODO|fourthwall|evergreen|portrait|slovansk|Slavic/i);
+  assert.equal((p.match(/class="cta"/g) || []).length, 1);
 });
 
-test('nedoplněný Fimbulvetr se 18. 12. neukáže a build ho hlásí', () => {
-  assert.equal(S.resolve(data, '2026-12-18').gifts[0].id, 'svetlo-na-prahu');
-  assert.ok(S.pending(data).some(w => w.startsWith('fimbulvetr (od 2026-12-18): url')));
+test('hlavička: wordmark a jedna věta, bez profilovky', () => {
+  const cs = html(data, '2026-12-09', 'cs'), en = html(data, '2026-12-09', 'en');
+  assert.match(cs, /<p class="tagline">Temný severský folk a hudební příběhy ze světa starých mýtů\.<\/p>/);
+  assert.match(en, /<p class="tagline">Dark Nordic folk and musical tales woven from ancient myths\.<\/p>/);
+  const header = cs.slice(0, cs.indexOf('</header>'));
+  assert.equal((header.match(/<img /g) || []).length, 1);
+  assert.match(header, /wordmark\.webp/);
 });
 
-test('od 18. 12. Fimbulvetr nahoře, Světlo pod ním, po adventu zmizí; štítek se 1. 1. přepne', () => {
+test('Fimbulvetr: do 31. 12. 2026 ani s doplněným odkazem ve stránce není, od 1. 1. 2027 nahoře', () => {
   const d = filled();
-  assert.equal(S.resolve(d, '2026-12-17').gifts[0].id, 'svetlo-na-prahu');
-  assert.ok(!page(d, '2026-12-17').includes('fimbulvetr'));
-  const r18 = S.resolve(d, '2026-12-18');
-  assert.deepEqual(r18.gifts.map(o => o.id), ['fimbulvetr', 'svetlo-na-prahu']);
-  assert.deepEqual(r18.gifts[0].label, {cs: 'Přednostní přístup', en: 'Early access'});
-  assert.match(html(d, '2026-12-18'), /Přednostní přístup · 16 €\+/);
-  assert.deepEqual(S.resolve(d, '2026-12-26').gifts.map(o => o.id), ['fimbulvetr']);
-  assert.deepEqual(S.resolve(d, '2027-01-01').gifts[0].label, {cs: 'Sběratelská edice', en: 'Collector’s edition'});
-  assert.match(html(d, '2027-01-01', 'en'), /Collector’s edition · 16 €\+/);
+  const f = d.gifts.items.find(o => o.id === 'fimbulvetr');
+  assert.equal(f.active_from, '2027-01-01');
+  assert.equal(f.hero_from, '2027-01-01');
+  for (const day of ['2026-12-18', '2026-12-31']) assert.doesNotMatch(page(d, day), /fimbulvetr/i, day);
+  const r = S.resolve(d, '2027-01-01');
+  assert.equal(S.pickHero(r.gifts, '2027-01-01')[0].id, 'fimbulvetr');
+  assert.match(html(d, '2027-01-01'), /Sběratelská edice · 16 €\+/);
+  assert.ok(S.pending(data).some(w => w.startsWith('fimbulvetr (od 2027-01-01): url')));
 });
 
-test('Amazon: alba podle enabled a active_from, celá sekce vypínatelná', () => {
+test('hero_from: aktivní položka s pozdějším hero_from zůstane pod hlavní kartou', () => {
   const d = filled();
+  const f = d.gifts.items.find(o => o.id === 'fimbulvetr');
+  f.active_from = '2026-12-18';
+  const r = S.resolve(d, '2026-12-20');
+  const [hero, rest] = S.pickHero(r.gifts, '2026-12-20');
+  assert.equal(hero.id, 'svetlo-na-prahu');
+  assert.deepEqual(rest.map(o => o.id), ['fimbulvetr']);
+  assert.ok(html(d, '2026-12-20').indexOf('data-offer="svetlo-na-prahu"') < html(d, '2026-12-20').indexOf('data-offer="fimbulvetr"'));
+  assert.equal(S.pickHero(S.resolve(d, '2027-11-29').gifts, '2027-11-29')[0].id, 'fimbulvetr');
+});
+
+test('Amazon vypnutý celý, po zapnutí podle enabled a active_from', () => {
+  assert.equal(data.amazon.enabled, false);
+  assert.deepEqual(S.resolve(data, '2026-12-20').amazon, []);
+  const d = filled();
+  d.amazon.enabled = true;
+  d.texts.amazon = {cs: 'Alba', en: 'Albums'}; d.texts.amazon_cta = {cs: 'Otevřít', en: 'Open'};
   assert.deepEqual(S.resolve(d, '2026-12-17').amazon.map(o => o.id), ['aesir-en', 'muspellheimr']);
   assert.deepEqual(S.resolve(d, '2026-12-18').amazon.map(o => o.id), ['aesir-en', 'muspellheimr', 'vanaheimr-en']);
-  d.amazon.enabled = false;
-  assert.deepEqual(S.resolve(d, '2026-12-18').amazon, []);
-  assert.doesNotMatch(page(d, '2026-12-18'), /amazon\.com/);
+  delete d.texts.amazon;
+  assert.ok(B.check(d).some(e => e.includes('texts.amazon')));
 });
 
-test('evergreen nastoupí jen mimo sezónní okno', () => {
+test('evergreen vypnutý; když se zapne, nastoupí jen mimo sezónní okno', () => {
+  assert.equal(data.gifts.evergreen_fallback.enabled, false);
+  assert.equal(S.resolve(data, '2026-12-26').gifts.length, 0);
+  assert.doesNotMatch(html(data, '2026-12-26'), /class="hero"|<form|subscribe/i);
   const d = filled();
-  Object.assign(d.gifts.evergreen_fallback, {enabled: true, labels: [{cs: 'Dárek', en: 'Gift'}], title: {cs: 'Dárek', en: 'Gift'},
-    cta: {cs: 'Stáhnout', en: 'Download'}, url: 'https://draugskald.gumroad.com/l/darek'});
+  Object.assign(d.gifts.evergreen_fallback, {enabled: true, labels: [{cs: 'Dar', en: 'Gift'}], title: {cs: 'Dar', en: 'Gift'},
+    cta: {cs: 'Stáhnout', en: 'Download'}, url: 'https://draugskald.gumroad.com/l/dar'});
   assert.ok(!S.resolve(d, '2026-12-20').gifts.some(o => o.id === 'evergreen'));
-  assert.deepEqual(S.resolve(d, '2026-12-26').gifts.map(o => o.id), ['fimbulvetr', 'evergreen']);
-  d.gifts.items[0].enabled = false;
-  assert.equal(S.resolve(d, '2026-12-26').gifts[0].id, 'evergreen');
-  d.gifts.evergreen_fallback.enabled = false;
-  assert.equal(S.resolve(d, '2026-12-26').gifts.length, 0);
-  assert.doesNotMatch(html(d, '2026-12-26'), /id="featured"/);
+  assert.equal(S.pickHero(S.resolve(d, '2026-12-26').gifts, '2026-12-26')[0].id, 'evergreen');
 });
 
 test('merch skrytý, po zapnutí jeden blok', () => {
@@ -97,16 +119,20 @@ test('merch skrytý, po zapnutí jeden blok', () => {
   assert.match(html(d, '2026-12-09'), /id="merch"[\s\S]*fourthwall\.com/);
 });
 
-test('pevné pořadí bloků a žádné sociální sítě', () => {
-  const d = filled();
-  Object.assign(d.merch, {enabled: true, url: 'https://draugskald.fourthwall.com/'});
+test('pořadí: hlavička, hlavní karta, poslech, patička s AI textem, DD a e-mailem; žádné sítě ani formulář', () => {
   for (const lang of S.LANGS) {
-    const s = html(d, '2026-12-20', lang);
-    const order = ['<header', 'id="featured"', 'id="own"', 'id="merch"', 'id="listen"', '<footer'].map(x => s.indexOf(x));
+    const s = html(data, '2026-12-09', lang);
+    const order = ['<header', 'class="hero"', 'class="listen"', '<footer'].map(x => s.indexOf(x));
     assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), lang + ' ' + order);
-    assert.doesNotMatch(s, /facebook\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be/i);
-    assert.match(s, /open\.spotify\.com[\s\S]*music\.apple\.com/);
+    assert.doesNotMatch(s, /facebook\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|<form|<input/i);
+    const listen = s.slice(s.indexOf('class="listen"'), s.indexOf('<footer'));
+    assert.deepEqual([...listen.matchAll(/href="([^"]+)"/g)].map(m => new URL(m[1]).hostname), ['open.spotify.com', 'music.apple.com']);
+    const foot = s.slice(s.indexOf('<footer'));
+    assert.match(foot, /alt="DD"/);
+    assert.match(foot, /mailto:draugskaldmusic@gmail\.com/);
   }
+  assert.match(html(data, '2026-12-09', 'cs'), /Texty, mytologické prameny, výběr i zvukový mastering vznikají ručně\. Hudební a obrazová podoba vzniká s pomocí AI nástrojů\./);
+  assert.match(html(data, '2026-12-09', 'en'), /Lyrics, mythological sources, curation, and mastering are crafted by hand\. Music and visuals are created with the help of AI tools\./);
   const bad = filled();
   bad.listen.push({title: 'YouTube', url: 'https://www.youtube.com/@draugskald'});
   assert.ok(B.check(bad).some(e => e.includes('sociální síť')));
@@ -139,8 +165,7 @@ test('build: dist obsahuje jen používané obaly', () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'draugskald-'));
   B.build({today: '2026-12-09', out});
   const files = fs.readdirSync(path.join(out, 'assets'));
-  assert.ok(files.includes('svetlo.webp') && files.includes('aesir.webp'));
-  assert.ok(!files.includes('midgardr.webp'));
+  assert.deepEqual(files.sort(), ['monogram.webp', 'svetlo.webp', 'wordmark.webp']);
   assert.ok(fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, '.nojekyll')));
   fs.rmSync(out, {recursive: true, force: true});
 });

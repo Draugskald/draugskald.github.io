@@ -67,7 +67,7 @@ function label(item, today) {
 // Veřejná data k danému dni: jen položky, které se mají ukázat. Nic jiného se do stránky nedostane.
 function resolve(data, today) {
   const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
-  const card = o => ({...pick(o, ['id', 'price', 'title', 'description', 'cta', 'cover', 'url']), label: label(o, today), until: window_(o, today).until});
+  const card = o => ({...pick(o, ['id', 'price', 'title', 'description', 'cta', 'cover', 'url', 'hero_from']), seasonal: !!o.season, label: label(o, today), until: window_(o, today).until});
   const g = data.gifts || {};
   const live = (g.items || []).filter(o => isLive(o, today));
   const seasonal = live.some(o => o.season);
@@ -93,42 +93,52 @@ function pending(data) {
       Object.entries(o).filter(([, v]) => hasTodo(v)).map(([k]) => k).join(', '));
 }
 
-const arrow = '<span aria-hidden="true">↗</span>';
-
-function render(pub, today, lang) {
-  const t = k => esc(typeof pub.texts[k] === 'object' ? pub.texts[k][lang] : pub.texts[k]);
-  const loc = v => esc(v && typeof v === 'object' ? v[lang] : v);
-  const current = o => !o.until || today <= o.until;   // pojistka v prohlížeči, kdyby se denní build zpozdil
-  const gifts = pub.gifts.filter(current), amazon = pub.amazon.filter(current);
-  const merch = pub.merch && current(pub.merch) ? pub.merch : null;
-  const cover = o => o.cover ? `<img class="cover" width="480" height="480" src="${esc(o.cover)}" alt="">` : '';
-  const gift = (o, hero) => {
-    const eyebrow = [o.label && loc(o.label), o.price && esc(o.price)].filter(Boolean).join(' · ');
-    return `<article class="offer${o.cover ? ' with-cover' : ''}${hero ? ' hero' : ''}" data-offer="${esc(o.id)}"><div>` +
-      (eyebrow ? `<p class="eyebrow">${eyebrow}</p>` : '') + `<h3>${loc(o.title)}</h3>` +
-      (o.description ? `<p class="body">${loc(o.description)}</p>` : '') +
-      `<a class="button primary" href="${esc(o.url)}">${loc(o.cta)}${arrow}</a></div>${cover(o)}</article>`;
-  };
-  const [hero, ...rest] = gifts;
-  const nav = LANGS.map(l => `<a href="?lang=${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${l === 'cs' ? 'CZ' : 'EN'}</a>`).join('');
-  return `<header><nav class="language" aria-label="Language">${nav}</nav>` +
-    `<h1><img src="${esc(pub.site.wordmark)}" width="270" height="62" alt="Draugskald"></h1><p>${t('tagline')}</p></header>` +
-    (hero ? `<section aria-labelledby="featured"><h2 id="featured">${t('featured')}</h2>${gift(hero, true)}</section>` : '') +
-    (rest.length || amazon.length ? `<section aria-labelledby="own"><h2 id="own">${t('own')}</h2>` +
-      (rest.length ? `<h3 class="subheading">${t('gifts')}</h3><div class="stack">${rest.map(o => gift(o, false)).join('')}</div>` : '') +
-      (amazon.length ? `<h3 class="subheading">${t('amazon')}</h3><div class="stack">` + amazon.map(o =>
-        `<a class="purchase" href="${esc(o.url)}" data-album="${esc(o.id)}">${cover(o)}<span><strong>${loc(o.title)}</strong>` +
-        (o.description ? `<small>${loc(o.description)}</small>` : '') + `<span class="album-action">${t('amazon_cta')}</span></span>${arrow}</a>`).join('') + '</div>' : '') +
-      '</section>' : '') +
-    (merch ? `<section aria-labelledby="merch"><h2 id="merch">${t('merch')}</h2><article class="offer" data-offer="merch"><div>` +
-      (merch.title ? `<h3>${loc(merch.title)}</h3>` : '') + (merch.description ? `<p class="body">${loc(merch.description)}</p>` : '') +
-      `<a class="button primary" href="${esc(merch.url)}">${t('merch_cta')}${arrow}</a></div></article></section>` : '') +
-    `<section class="listening" aria-labelledby="listen"><h2 id="listen">${t('listen')}</h2><div>` +
-      pub.listen.map(o => `<a class="quiet" href="${esc(o.url)}">${esc(o.title)}${arrow}</a>`).join('') + '</div></section>' +
-    `<footer>${pub.site.monogram ? `<img src="${esc(pub.site.monogram)}" width="80" height="36" alt="">` : ''}<p>${t('ai_disclaimer')}</p></footer>`;
+// Hlavní karta: první (podle priority) položka, která už smí být nahoře; ostatní jdou pod ni.
+function pickHero(gifts, today) {
+  const i = gifts.findIndex(o => !o.hero_from || today >= o.hero_from);
+  return i < 0 ? [null, gifts] : [gifts[i], gifts.filter((_, j) => j !== i)];
 }
 
-if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, render};
+function render(pub, today, lang) {
+  const t = k => esc(typeof pub.texts[k] === 'object' ? pub.texts[k]?.[lang] : pub.texts[k]);
+  const loc = v => esc(v && typeof v === 'object' ? v[lang] : v);
+  const current = o => !o.until || today <= o.until;   // pojistka v prohlížeči, kdyby se denní build zpozdil
+  const [hero, rest] = pickHero(pub.gifts.filter(current), today);
+  const amazon = pub.amazon.filter(current);
+  const merch = pub.merch && current(pub.merch) ? pub.merch : null;
+  const badge = o => {
+    const parts = [o.label && loc(o.label), o.price && esc(o.price)].filter(Boolean);
+    return parts.length ? `<p class="badge${o.seasonal ? ' seasonal' : ''}">${parts.join(' · ')}</p>` : '';
+  };
+  const cover = (o, cls) => o.cover ? `<img class="${cls}" src="${esc(o.cover)}" width="820" height="820" alt="">` : '';
+  const heroCard = o => `<article class="hero" data-offer="${esc(o.id)}">${cover(o, 'hero-cover')}<div class="hero-body">` +
+    badge(o) + `<h3>${loc(o.title)}</h3>` + (o.description ? `<p class="hero-text">${loc(o.description)}</p>` : '') +
+    `<a class="cta" href="${esc(o.url)}">${loc(o.cta)}</a></div></article>`;
+  const minorCard = o => `<article class="minor" data-offer="${esc(o.id)}">${cover(o, 'minor-cover')}<div>` +
+    badge(o) + `<h4>${loc(o.title)}</h4>` + (o.description ? `<p>${loc(o.description)}</p>` : '') +
+    `<a class="secondary" href="${esc(o.url)}">${loc(o.cta)}</a></div></article>`;
+  const nav = LANGS.map(l => `<a href="?lang=${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${l === 'cs' ? 'CZ' : 'EN'}</a>`).join('<span aria-hidden="true">/</span>');
+  return `<header class="top"><nav class="language" aria-label="Language / Jazyk">${nav}</nav>` +
+    `<h1 class="wordmark"><img src="${esc(pub.site.wordmark)}" width="539" height="124" alt="Draugskald"></h1>` +
+    `<p class="tagline">${t('tagline')}</p></header>` +
+    (hero ? `<section class="featured" aria-labelledby="featured"><h2 id="featured" class="visually-hidden">${t('featured')}</h2>${heroCard(hero)}</section>` : '') +
+    (rest.length || amazon.length ? `<section class="more" aria-labelledby="own"><h2 id="own" class="label">${t('own')}</h2>` +
+      (rest.length ? rest.map(minorCard).join('') : '') +
+      (amazon.length ? `<h3 class="label">${t('amazon')}</h3>` + amazon.map(o =>
+        `<article class="minor" data-album="${esc(o.id)}">${cover(o, 'minor-cover')}<div><h4>${loc(o.title)}</h4>` +
+        (o.description ? `<p>${loc(o.description)}</p>` : '') + `<a class="secondary" href="${esc(o.url)}">${t('amazon_cta')}</a></div></article>`).join('') : '') +
+      '</section>' : '') +
+    (merch ? `<section class="more" aria-labelledby="merch"><h2 id="merch" class="label">${t('merch')}</h2><article class="minor" data-offer="merch"><div>` +
+      (merch.title ? `<h4>${loc(merch.title)}</h4>` : '') + (merch.description ? `<p>${loc(merch.description)}</p>` : '') +
+      `<a class="secondary" href="${esc(merch.url)}">${t('merch_cta')}</a></div></article></section>` : '') +
+    `<section class="listen" aria-labelledby="listen"><h2 id="listen" class="label">${t('listen')}</h2><div class="listen-row">` +
+      pub.listen.map(o => `<a href="${esc(o.url)}">${esc(o.title)}<span aria-hidden="true">↗</span></a>`).join('') + '</div></section>' +
+    `<footer class="foot">${pub.site.monogram ? `<img class="monogram" src="${esc(pub.site.monogram)}" width="183" height="110" alt="DD">` : ''}` +
+    `<p>${t('ai_disclaimer')}</p>` +
+    (pub.site.email ? `<p><a class="mail" href="mailto:${esc(pub.site.email)}">${esc(pub.site.email)}</a></p>` : '') + '</footer>';
+}
+
+if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, pickHero, render};
 if (typeof document !== 'undefined') {
   const pub = JSON.parse(document.getElementById('site-data').textContent);
   const main = document.querySelector('main');
