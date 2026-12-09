@@ -40,7 +40,7 @@ function check(data, root = ROOT) {
     if (typeof o.enabled !== 'boolean') err(where, 'enabled musí být true nebo false');
     if (!o.enabled) return;                         // vypnutá položka se nekontroluje ani nezobrazí
     if (typeof o.id !== 'string' || !o.id) err(where, 'chybí id');
-    for (const k of ['active_from', 'active_until']) if (o[k] !== undefined && !realDate(o[k])) err(where, `${k} není datum RRRR-MM-DD: ${o[k]}`);
+    for (const k of ['active_from', 'active_until', 'hero_from']) if (o[k] !== undefined && !realDate(o[k])) err(where, `${k} není datum RRRR-MM-DD: ${o[k]}`);
     if (o.active_from && o.active_until && o.active_from > o.active_until) err(where, 'active_from je po active_until');
     if (o.season !== undefined && o.season !== 'advent' &&
         !(o.season && MD.test(o.season.from) && MD.test(o.season.through))) err(where, 'season je „advent“ nebo {from: "MM-DD", through: "MM-DD"}');
@@ -60,9 +60,10 @@ function check(data, root = ROOT) {
     }
   };
   if (typeof data?.timezone !== 'string') err('timezone', 'chybí');
-  for (const k of ['wordmark', 'monogram', 'share_image']) asset('site.' + k, data?.site?.[k]);
-  for (const k of ['tagline', 'featured', 'own', 'gifts', 'amazon', 'amazon_cta', 'merch', 'merch_cta', 'listen'])
-    if (!both(data?.texts?.[k]) || S.hasTodo(data.texts[k])) err('texts.' + k, 'potřebuje cs i en bez TODO');
+  for (const k of ['wordmark', 'monogram']) { if (!data?.site?.[k]) err('site.' + k, 'chybí'); asset('site.' + k, data?.site?.[k]); }
+  if (data?.site?.email !== undefined && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(data.site.email)) err('site.email', `neplatný e-mail: ${data.site.email}`);
+  const needed = ['tagline', 'featured', 'own', 'gifts', 'merch', 'merch_cta', 'listen', ...(data?.amazon?.enabled ? ['amazon', 'amazon_cta'] : [])];
+  for (const k of needed) if (!both(data?.texts?.[k]) || S.hasTodo(data.texts[k])) err('texts.' + k, 'potřebuje cs i en bez TODO');
   if (!both(data?.footer?.ai_disclaimer) || S.hasTodo(data.footer.ai_disclaimer)) err('footer.ai_disclaimer', 'potřebuje cs i en bez TODO');
   (data?.gifts?.items || []).forEach((o, i) => item(`gifts.items[${i}]`, o, 'gift'));
   item('gifts.evergreen_fallback', data?.gifts?.evergreen_fallback, 'gift');
@@ -81,9 +82,10 @@ function page(pub, lang = 'cs') {
   return `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Draugskald</title><link rel="canonical" href="${esc(pub.site.url)}">
-<meta name="description" content="${desc}">
+<meta name="description" content="${desc}"><meta name="theme-color" content="#121214">
 <meta property="og:type" content="website"><meta property="og:title" content="Draugskald"><meta property="og:description" content="${desc}">
-<meta property="og:image" content="${esc(new URL(pub.site.share_image, pub.site.url).href)}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cuprum:wght@400;500;700&amp;subset=latin-ext&amp;display=swap">
 <link rel="stylesheet" href="style.css"><script defer src="site.js"></script></head>
 <body><main>${S.render(pub, pub.day, lang)}</main>
 <script type="application/json" id="site-data">${json}</script></body></html>
@@ -93,7 +95,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt
 
 // Soubory, které stránka k danému dni opravdu používá (do dist nejdou obaly budoucích ani vypnutých položek).
 function usedAssets(pub) {
-  const files = new Set(['assets/cuprum.ttf', 'assets/cuprum-OFL.txt', pub.site.wordmark, pub.site.monogram, pub.site.share_image]);
+  const files = new Set([pub.site.wordmark, pub.site.monogram]);
   for (const o of [...pub.gifts, ...pub.amazon]) if (o.cover) files.add(o.cover);
   return [...files].filter(Boolean);
 }

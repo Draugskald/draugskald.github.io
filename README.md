@@ -4,9 +4,11 @@ https://draugskald.github.io/ – jedna stránka pro návštěvníky ze sociáln
 
 **Obsah se mění jen v [`data/site.yaml`](data/site.yaml).** HTML se ručně neupravuje. Pravidla viditelnosti (`enabled`, `active_from`, `active_until`, `season`, `labels`, `TODO`) jsou popsaná v hlavičce souboru.
 
-Pořadí bloků je pevné: hlavička → hlavní karta → hudba napřímo (dárky a edice, Amazon) → merch → poslech → patička.
+Pořadí bloků je pevné: hlavička (wordmark + jedna věta) → hlavní karta → další dary a edice (jen když jsou) → merch → tichý poslech → patička (AI text, DD, e-mail). Amazon je vypnutý, dokud nebude kurátorské kritérium.
 
-- Hlavní karta je aktivní dárek s nejvyšší `priority`. Ostatní aktivní dárky jsou pod ní.
+Vzhled: `style.css`, šířka 480 px, antracit #121214 se zrnem, kámen #1B1B1F, jantar #D4882A jen pro hlavní tlačítko a sezónní štítek, písmo Cuprum z Google Fonts.
+
+- Hlavní karta je aktivní dar s nejvyšší `priority`, který už smí být nahoře (`hero_from`). Ostatní aktivní dary jsou pod ní.
 - `evergreen_fallback` nastoupí, když neběží žádné sezónní okno.
 - Položka s hodnotou `TODO` se nezobrazí. Build ji vypíše jako varování v GitHub Actions.
 - Do stránky ani do `dist/` se nedostane nic vypnutého nebo budoucího (texty, odkazy ani obaly). Repo je ale veřejné, takže nezveřejněné obaly přidávej až s odkazem.
