@@ -3,18 +3,18 @@
 const copy = {
   cs: {
     tagline:'Temný severský a slovanský folk. Mytologické ságy vyprávěné hudbou.',
-    featured:'Aktuálně', own:'Hudba napřímo', editions:'Sběratelské edice a dárky', amazon:'Alba na Amazonu', buy:'Koupit MP3',
+    featured:'Aktuálně', own:'Hudba napřímo', editions:'Sběratelské edice a dárky', amazon:'Vybraná alba ze ságy', picks:'Tři vstupy do ságy: říše ohně, svět lidí a příběhy bohů v angličtině.', buy:'Pořídit album na Amazonu',
     news:'Novinky e-mailem', signup:'Přihlásit se k odběru', newsdesc:'Nová hudba a sběratelské edice přímo do schránky.',
     signupnote:'Přihlášení probíhá přes Gumroad. Odběr není podmínkou pro stažení dárků.',
-    store:'Oficiální merch', storecta:'Otevřít obchod', listen:'Poslech', ai:'Hudba a vizuály vznikají s využitím generativní AI pod vedením autora.',
+    store:'Oficiální merch', storecta:'Otevřít obchod', listen:'Poslechnout si celý katalog', ai:'Hudba a vizuály vznikají s využitím generativní AI pod vedením autora.',
     description:'Temný folk a mytologie. Pořiď si alba napřímo nebo se přihlas k novinkám.'
   },
   en: {
     tagline:'Dark Nordic and Slavic folk. Mythological sagas told through music.',
-    featured:'Featured', own:'Own the music', editions:'Collector’s editions and gifts', amazon:'Albums on Amazon', buy:'Buy MP3',
+    featured:'Featured', own:'Own the music', editions:'Collector’s editions and gifts', amazon:'Selected albums from the saga', picks:'Three ways into the saga: the realm of fire, the world of mortals, and tales of the gods in English.', buy:'Get the album on Amazon',
     news:'Email updates', signup:'Subscribe for updates', newsdesc:'New music and collector’s editions, straight to your inbox.',
     signupnote:'Sign-up is handled by Gumroad. You don’t need to subscribe to download a gift.',
-    store:'Official merch', storecta:'Visit the shop', listen:'Listen', ai:'Music and artwork are created with generative AI under the artist’s direction.',
+    store:'Official merch', storecta:'Visit the shop', listen:'Listen to the full catalogue', ai:'Music and artwork are created with generative AI under the artist’s direction.',
     description:'Dark folk and mythology. Get the albums directly or subscribe for updates.'
   }
 };
@@ -56,7 +56,7 @@ function render(data,today,lang) {
   '<section aria-labelledby="featured"><h2 id="featured">'+c.featured+'</h2>'+(items.hero?gift(items.hero):news())+'</section>'+
   '<section aria-labelledby="own"><h2 id="own">'+c.own+'</h2>'+
   (items.offers.length?'<h3 class="subheading">'+c.editions+'</h3><div class="stack">'+items.offers.map(gift).join('')+'</div>':'')+
-  (items.amazon.length?'<h3 class="subheading">'+c.amazon+'</h3><div class="stack">'+items.amazon.map(o=>'<a class="purchase" href="'+esc(o.url)+'">'+cover(o)+'<span><strong>'+local(o.title)+'</strong><small>'+c.buy+'</small></span>'+icon+'</a>').join('')+'</div>':'')+'</section>'+
+  (items.amazon.length?'<h3 class="subheading">'+c.amazon+'</h3><p class="album-intro">'+c.picks+'</p><div class="stack">'+items.amazon.map(o=>'<a class="purchase" href="'+esc(o.url)+'">'+cover(o)+'<span><strong>'+local(o.title)+'</strong>'+(o.description?'<small>'+local(o.description)+'</small>':'')+'<span class="album-action">'+c.buy+'</span></span>'+icon+'</a>').join('')+'</div>':'')+'</section>'+
   (items.merch?'<section aria-labelledby="merch"><h2 id="merch">'+c.store+'</h2><article class="offer"><div><h3>'+local(items.merch.title)+'</h3>'+link(items.merch.url,c.storecta,'button primary')+'</div></article></section>':'')+
   (items.hero?'<section aria-labelledby="updates"><h2 id="updates">'+c.news+'</h2>'+news()+'</section>':'')+
   '<section class="listening" aria-labelledby="listen"><h2 id="listen">'+c.listen+'</h2><div>'+data.listen.map(o=>link(o.url,esc(o.title),'quiet')).join('')+'</div></section>'+

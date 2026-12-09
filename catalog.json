@@ -17,8 +17,8 @@
         "en": "Advent gift"
       },
       "description": {
-        "cs": "Sedm nevydaných skladeb ve WAV a čtrnáct tapet. Vánoční album zdarma, bez platební karty.",
-        "en": "Seven unreleased songs in WAV and fourteen wallpapers. A free Czech Christmas album, no card needed."
+        "cs": "Na dlouhé zimní večery: sedm písní o adventních tradicích a světle ve tmě. K albu patří i čtrnáct ilustrovaných tapet na mobil a plochu.",
+        "en": "For long winter nights: seven songs about Advent traditions and light in the dark. Includes fourteen illustrated wallpapers for phone and desktop."
       },
       "cta": {
         "cs": "Získat album zdarma",
@@ -40,24 +40,37 @@
   "subscribe": "https://draugskald.gumroad.com/subscribe",
   "amazon": [
     {
-      "id": "midgardr",
-      "enabled": true,
-      "title": "Miðgarðr",
-      "url": "https://www.amazon.com/dp/B0HCLV9T6W"
-    },
-    {
       "id": "muspellheimr",
       "enabled": true,
       "title": "Múspellheimr",
       "cover": "assets/muspellheimr.webp",
-      "url": "https://www.amazon.com/dp/B0HPTN28LR"
+      "url": "https://www.amazon.com/dp/B0HPTN28LR",
+      "description": {
+        "cs": "Říše ohně. Česká kapitola severské ságy.",
+        "en": "The realm of fire. A Czech-language chapter of the Norse saga."
+      }
+    },
+    {
+      "id": "midgardr",
+      "enabled": true,
+      "title": "Miðgarðr",
+      "url": "https://www.amazon.com/dp/B0HCLV9T6W",
+      "description": {
+        "cs": "Svět lidí. Severské mýty z lidské strany.",
+        "en": "The human world. Norse myths from the mortal side."
+      },
+      "cover": "assets/midgardr.webp"
     },
     {
       "id": "aesir-en",
       "enabled": true,
       "title": "Æsir in a different tongue",
       "cover": "assets/aesir.webp",
-      "url": "https://www.amazon.com/dp/B0HN5NZX9H"
+      "url": "https://www.amazon.com/dp/B0HN5NZX9H",
+      "description": {
+        "cs": "Svět severských bohů v angličtině.",
+        "en": "The world of the Norse gods, told in English."
+      }
     },
     {
       "id": "amazon-next",

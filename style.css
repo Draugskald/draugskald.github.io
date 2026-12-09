@@ -15,3 +15,5 @@ h3{margin:0;font-size:clamp(1.35rem,5.6vw,2.3rem);line-height:1.04}.eyebrow{marg
 footer{text-align:center;border-top:1px solid var(--edge);padding:19px 8px 3px;color:var(--muted);font-size:.78rem}footer img{height:34px;width:auto;object-fit:contain;opacity:.84}footer p{margin:4px 0}a:focus-visible{outline:2px solid #ffe2af;outline-offset:3px}
 @media(min-width:570px){main{padding-top:27px}.offer{padding:18px}.offer.with-cover{grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr)}}
 @media(max-width:350px){.offer{padding:11px;gap:8px}.offer.with-cover{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.body{font-size:.93rem}}
+
+.album-intro{color:var(--muted);font-size:.91rem;margin:0 0 10px}.purchase .cover{width:64px}.purchase small{margin-top:3px;font-size:.88rem}.album-action{display:block;color:var(--amber);font-size:.83rem;margin-top:4px}
