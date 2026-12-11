@@ -50,6 +50,7 @@ function check(data, root = ROOT) {
     if (kind === 'gift') {
       for (const k of ['title', 'cta']) if (!both(o[k])) err(where, `${k} potřebuje cs i en`);
       if (o.description !== undefined && !both(o.description)) err(where, 'description potřebuje cs i en');
+      if (o.price !== undefined && !text(o.price)) err(where, 'price je text, nebo {cs, en}');
       for (const l of o.labels || []) {
         if (!both(l)) err(where, 'štítek potřebuje cs i en');
         if (l.from !== undefined && !realDate(l.from)) err(where, `štítek: from není datum: ${l.from}`);
@@ -65,6 +66,8 @@ function check(data, root = ROOT) {
   const needed = ['tagline', 'featured', 'own', 'gifts', 'merch', 'merch_cta', 'listen', ...(data?.amazon?.enabled ? ['amazon', 'amazon_cta'] : [])];
   for (const k of needed) if (!both(data?.texts?.[k]) || S.hasTodo(data.texts[k])) err('texts.' + k, 'potřebuje cs i en bez TODO');
   if (!both(data?.footer?.ai_disclaimer) || S.hasTodo(data.footer.ai_disclaimer)) err('footer.ai_disclaimer', 'potřebuje cs i en bez TODO');
+  const gc = data?.analytics?.goatcounter;
+  if (gc !== undefined && gc !== null && gc !== '' && !S.isTodo(gc) && !COUNTER.test(gc)) err('analytics.goatcounter', `adresa musí být https://<kód>.goatcounter.com/count: ${gc}`);
   (data?.gifts?.items || []).forEach((o, i) => item(`gifts.items[${i}]`, o, 'gift'));
   item('gifts.evergreen_fallback', data?.gifts?.evergreen_fallback, 'gift');
   if (typeof data?.amazon?.enabled !== 'boolean') err('amazon.enabled', 'musí být true nebo false');
@@ -86,11 +89,17 @@ function page(pub, lang = 'cs') {
 <meta property="og:type" content="website"><meta property="og:title" content="Draugskald"><meta property="og:description" content="${desc}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cuprum:wght@400;500;700&amp;subset=latin-ext&amp;display=swap">
-<link rel="stylesheet" href="style.css"><script defer src="site.js"></script></head>
+<link rel="stylesheet" href="style.css"><script defer src="site.js"></script>${counter(pub)}</head>
 <body><main>${S.render(pub, pub.day, lang)}</main>
 <script type="application/json" id="site-data">${json}</script></body></html>
 `;
 }
+// Skript počítadla GoatCounter (bez cookies), jen když je v datech platná adresa …goatcounter.com/count.
+const counter = pub => {
+  const u = pub.analytics?.goatcounter;
+  return COUNTER.test(u || '') ? `<script data-goatcounter="${esc(u)}" async src="https://gc.zgo.at/count.js"></script>` : '';
+};
+const COUNTER = /^https:\/\/[a-z0-9-]+\.goatcounter\.com\/count$/;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
 
 // Soubory, které stránka k danému dni opravdu používá (do dist nejdou obaly budoucích ani vypnutých položek).

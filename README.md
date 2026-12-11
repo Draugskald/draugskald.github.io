@@ -16,3 +16,10 @@ Vzhled: `style.css`, šířka 480 px, antracit #121214 se zrnem, kámen #1B1B1F,
 Build a nasazení: GitHub Actions po každém pushi do `main` a denně v 00:05 UTC.
 
 Místně: `npm ci && npm test && npm run build`, nebo `node tools/build.cjs --day 2026-12-18 --out /tmp/nahled` pro náhled k jinému dni.
+
+## Měření (bez cookies)
+
+- Počítadlo GoatCounter, adresa v `data/site.yaml` → `analytics.goatcounter`. Prázdné nebo `TODO` = žádný skript.
+- Návštěvy: bio odkazy nesou `utm_source=<síť>&utm_medium=bio&utm_campaign=rozcestnik`, GoatCounter je ukazuje v přehledu Campaigns.
+- Kliky: události `klik-<položka>-<síť>` (např. `klik-svetlo-na-prahu-instagram`, `klik-spotify-facebook`); bez UTM je síť `primo`.
+- Odchod na Gumroad dostane `utm_source=rozcestnik&utm_medium=<síť návštěvy>&utm_campaign=<id položky>`. Ostatní odkazy beze změny.

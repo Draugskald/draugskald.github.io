@@ -8,7 +8,7 @@ const S = require('../site.js');
 const B = require('./build.cjs');
 
 const data = B.load();
-const html = (d, day, lang = 'cs') => S.render(S.resolve(d, day), day, lang);
+const html = (d, day, lang = 'cs', src) => S.render(S.resolve(d, day), day, lang, src);
 const page = (d, day) => B.page(S.resolve(d, day));
 // Kopie dat s doplněnými odkazy (jako až je Honza doplní).
 function filled() {
@@ -47,11 +47,11 @@ test('dnes: jediná hlavní karta Světlo na prahu s přesným zněním; Fimbulv
   const p = page(data, '2026-12-09');
   assert.equal((p.match(/<article class="hero"/g) || []).length, 1);
   assert.match(p, /Adventní dar/);
-  assert.match(p, /Sedm zimních písní a klidná atmosféra adventu\. Stáhni si celé album zdarma a poslechni si ho v klidu bez reklam\./);
-  assert.match(p, /href="https:\/\/draugskald\.gumroad\.com\/l\/pytskx">Stáhnout album zdarma</);
+  assert.match(p, /Sedm zimních písní a klidná atmosféra adventu\. Celé album ti dávám jako dárek – poslechni si ho v klidu, bez reklam\./);
+  assert.match(p, /href="https:\/\/draugskald\.gumroad\.com\/l\/pytskx\?utm_source=rozcestnik&amp;utm_medium=primo&amp;utm_campaign=svetlo-na-prahu" data-click="klik-svetlo-na-prahu-primo">Stáhnout dárek</);
   const en = html(data, '2026-12-09', 'en');
-  for (const x of ['Advent Gift', 'Light at the Threshold', 'Download Album Free',
-    'Seven winter songs and the quiet atmosphere of Advent. Download the full album for free and listen uninterrupted.']) assert.ok(en.includes(x), x);
+  for (const x of ['Advent Gift', 'Light at the Threshold', 'Get the gift',
+    "Seven winter songs and the quiet of Advent. I&#39;m giving you the whole album as a gift – listen in peace, without ads."]) assert.ok(en.includes(x), x);
   assert.doesNotMatch(p, /fimbulvetr|vanaheimr|midgardr|Miðgarðr|amazon\.com|na Amazonu|on Amazon|Koupit|MP3|WAV|TODO|fourthwall|evergreen|portrait/i);
   assert.equal((p.match(/class="cta"/g) || []).length, 1);
 });
@@ -73,7 +73,8 @@ test('Fimbulvetr: do 31. 12. 2026 ani s doplněným odkazem ve stránce není, o
   for (const day of ['2026-12-18', '2026-12-31']) assert.doesNotMatch(page(d, day), /fimbulvetr/i, day);
   const r = S.resolve(d, '2027-01-01');
   assert.equal(S.pickHero(r.gifts, '2027-01-01')[0].id, 'fimbulvetr');
-  assert.match(html(d, '2027-01-01'), /Sběratelská edice · 16 €\+/);
+  assert.match(html(d, '2027-01-01'), /Sběratelská edice · 399 Kč bez DPH/);
+  assert.match(html(d, '2027-01-01', 'en'), /Collector’s edition · CZK 399 excl\. VAT/);
   assert.ok(S.pending(data).some(w => w.startsWith('fimbulvetr (od 2027-01-01): url')));
 });
 
@@ -168,4 +169,37 @@ test('build: dist obsahuje jen používané obaly', () => {
   assert.deepEqual(files.sort(), ['monogram.webp', 'svetlo.webp', 'wordmark.webp']);
   assert.ok(fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, '.nojekyll')));
   fs.rmSync(out, {recursive: true, force: true});
+});
+
+test('veřejné texty bez slova „zdarma“ / „free“ v obou jazycích', () => {
+  const d = filled();
+  for (const day of ['2026-12-11', '2027-01-01']) for (const lang of ['cs', 'en'])
+    assert.doesNotMatch(html(d, day, lang), /zdarma|\bfree\b/i, `${day} ${lang}`);
+});
+
+test('UTM: odchod na Gumroad nese zdroj návštěvy, Spotify a Apple Music zůstanou beze změny', () => {
+  const ig = html(data, '2026-12-11', 'cs', 'instagram');
+  assert.ok(ig.includes('href="https://draugskald.gumroad.com/l/pytskx?utm_source=rozcestnik&amp;utm_medium=instagram&amp;utm_campaign=svetlo-na-prahu"'));
+  assert.ok(ig.includes('data-click="klik-svetlo-na-prahu-instagram"'));
+  assert.ok(ig.includes('href="https://open.spotify.com/artist/490IFbjTWC9wMBrlzPSQjF" data-click="klik-spotify-instagram"'));
+  assert.ok(ig.includes('data-click="klik-apple-music-instagram"'));
+  assert.equal(S.source('Instagram'), 'primo');
+  assert.equal(S.source('"><script>'), 'primo');
+  assert.equal(S.source('tiktok'), 'tiktok');
+  assert.equal(S.outbound('https://open.spotify.com/x', 'a', 'facebook'), 'https://open.spotify.com/x');
+  assert.equal(S.outbound('https://draugskald.gumroad.com/l/fimbulvetr?wanted=true', 'fimbulvetr', 'youtube'),
+    'https://draugskald.gumroad.com/l/fimbulvetr?wanted=true&utm_source=rozcestnik&utm_medium=youtube&utm_campaign=fimbulvetr');
+});
+
+test('počítadlo GoatCounter: skript jen s platnou adresou, bez cookies', () => {
+  const p = page(data, '2026-12-11');
+  assert.ok(p.includes('<script data-goatcounter="https://draugskald.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'));
+  for (const v of [undefined, '', 'TODO účet']) {
+    const d = structuredClone(data); d.analytics = {goatcounter: v};
+    assert.deepEqual(B.check(d), [], String(v));
+    assert.doesNotMatch(page(d, '2026-12-11'), /gc\.zgo\.at|data-goatcounter/, String(v));
+  }
+  const bad = structuredClone(data); bad.analytics = {goatcounter: 'https://evil.example/count'};
+  assert.equal(B.check(bad).length, 1);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'site.js'), 'utf8'), /document\.cookie/);
 });

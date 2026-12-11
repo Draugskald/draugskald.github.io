@@ -22,6 +22,24 @@ const adventStart = year => {
 
 const language = x => /^(cs|sk)(?:-|$)/i.test(x || '') ? 'cs' : 'en';
 
+// Zdroj návštěvy z bio odkazu (utm_source), jen malá písmena, číslice a pomlčka; jinak „primo“.
+const source = x => /^[a-z0-9-]{1,30}$/.test(x || '') ? x : 'primo';
+
+// Odchozí odkaz na Gumroad dostane UTM: odkud (rozcestník), z jaké sítě návštěva přišla a která nabídka.
+// Ostatní odkazy (Spotify, Apple Music…) zůstanou beze změny.
+function outbound(url, id, src) {
+  let u;
+  try { u = new URL(url); } catch { return url; }
+  if (!/(^|\.)gumroad\.com$/i.test(u.hostname)) return url;
+  u.searchParams.set('utm_source', 'rozcestnik');
+  u.searchParams.set('utm_medium', source(src));
+  u.searchParams.set('utm_campaign', id);
+  return u.toString();
+}
+
+// Název události kliku pro počítadlo: klik-<položka>-<zdroj návštěvy>.
+const clickName = (id, src) => `klik-${String(id).toLowerCase().replace(/[^a-z0-9-]+/g, '-')}-${source(src)}`;
+
 const isTodo = v => typeof v === 'string' && /^\s*TODO\b/i.test(v);
 const hasTodo = v => isTodo(v) || (v && typeof v === 'object' && Object.values(v).some(hasTodo));
 
@@ -77,6 +95,7 @@ function resolve(data, today) {
   return {
     day: today,
     site: data.site,
+    analytics: data.analytics || {},
     texts: {...data.texts, ai_disclaimer: data.footer.ai_disclaimer},
     gifts: live.map(card),
     amazon: amazon.map(o => ({...pick(o, ['id', 'title', 'description', 'cover', 'url']), until: window_(o, today).until})),
@@ -99,7 +118,7 @@ function pickHero(gifts, today) {
   return i < 0 ? [null, gifts] : [gifts[i], gifts.filter((_, j) => j !== i)];
 }
 
-function render(pub, today, lang) {
+function render(pub, today, lang, src) {
   const t = k => esc(typeof pub.texts[k] === 'object' ? pub.texts[k]?.[lang] : pub.texts[k]);
   const loc = v => esc(v && typeof v === 'object' ? v[lang] : v);
   const current = o => !o.until || today <= o.until;   // pojistka v prohlížeči, kdyby se denní build zpozdil
@@ -107,16 +126,16 @@ function render(pub, today, lang) {
   const amazon = pub.amazon.filter(current);
   const merch = pub.merch && current(pub.merch) ? pub.merch : null;
   const badge = o => {
-    const parts = [o.label && loc(o.label), o.price && esc(o.price)].filter(Boolean);
+    const parts = [o.label && loc(o.label), o.price && loc(o.price)].filter(Boolean);
     return parts.length ? `<p class="badge${o.seasonal ? ' seasonal' : ''}">${parts.join(' · ')}</p>` : '';
   };
   const cover = (o, cls) => o.cover ? `<img class="${cls}" src="${esc(o.cover)}" width="820" height="820" alt="">` : '';
   const heroCard = o => `<article class="hero" data-offer="${esc(o.id)}">${cover(o, 'hero-cover')}<div class="hero-body">` +
     badge(o) + `<h3>${loc(o.title)}</h3>` + (o.description ? `<p class="hero-text">${loc(o.description)}</p>` : '') +
-    `<a class="cta" href="${esc(o.url)}">${loc(o.cta)}</a></div></article>`;
+    `<a class="cta" href="${esc(outbound(o.url, o.id, src))}" data-click="${esc(clickName(o.id, src))}">${loc(o.cta)}</a></div></article>`;
   const minorCard = o => `<article class="minor" data-offer="${esc(o.id)}">${cover(o, 'minor-cover')}<div>` +
     badge(o) + `<h4>${loc(o.title)}</h4>` + (o.description ? `<p>${loc(o.description)}</p>` : '') +
-    `<a class="secondary" href="${esc(o.url)}">${loc(o.cta)}</a></div></article>`;
+    `<a class="secondary" href="${esc(outbound(o.url, o.id, src))}" data-click="${esc(clickName(o.id, src))}">${loc(o.cta)}</a></div></article>`;
   const nav = LANGS.map(l => `<a href="?lang=${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${l === 'cs' ? 'CZ' : 'EN'}</a>`).join('<span aria-hidden="true">/</span>');
   return `<header class="top"><nav class="language" aria-label="Language / Jazyk">${nav}</nav>` +
     `<h1 class="wordmark"><img src="${esc(pub.site.wordmark)}" width="539" height="124" alt="Draugskald"></h1>` +
@@ -132,27 +151,37 @@ function render(pub, today, lang) {
       (merch.title ? `<h4>${loc(merch.title)}</h4>` : '') + (merch.description ? `<p>${loc(merch.description)}</p>` : '') +
       `<a class="secondary" href="${esc(merch.url)}">${t('merch_cta')}</a></div></article></section>` : '') +
     `<section class="listen" aria-labelledby="listen"><h2 id="listen" class="label">${t('listen')}</h2><div class="listen-row">` +
-      pub.listen.map(o => `<a href="${esc(o.url)}">${esc(o.title)}<span aria-hidden="true">↗</span></a>`).join('') + '</div></section>' +
+      pub.listen.map(o => `<a href="${esc(o.url)}" data-click="${esc(clickName(o.title, src))}">${esc(o.title)}<span aria-hidden="true">↗</span></a>`).join('') + '</div></section>' +
     `<footer class="foot">${pub.site.monogram ? `<img class="monogram" src="${esc(pub.site.monogram)}" width="183" height="110" alt="DD">` : ''}` +
     `<p>${t('ai_disclaimer')}</p>` +
     (pub.site.email ? `<p><a class="mail" href="mailto:${esc(pub.site.email)}">${esc(pub.site.email)}</a></p>` : '') + '</footer>';
 }
 
-if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, pickHero, render};
+if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, source, outbound, clickName, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, pickHero, render};
 if (typeof document !== 'undefined') {
   const pub = JSON.parse(document.getElementById('site-data').textContent);
   const main = document.querySelector('main');
   const zone = 'Europe/Prague';
   const saved = () => { try { return localStorage.getItem('ds-language'); } catch { return null; } };
-  const asked = new URL(location.href).searchParams.get('lang');
+  const params = new URL(location.href).searchParams;
+  const asked = params.get('lang');
+  const src = source(params.get('utm_source'));
   let chosen = LANGS.includes(asked) ? asked : LANGS.includes(saved()) ? saved() : language(navigator.language);
   const paint = () => {
     document.documentElement.lang = chosen;
     const d = document.querySelector('meta[name=description]');
     if (d) d.content = pub.texts.tagline[chosen];
-    main.innerHTML = render(pub, day(new Date(), zone), chosen);
+    main.innerHTML = render(pub, day(new Date(), zone), chosen, src);
   };
-  if (chosen !== 'cs' || day(new Date(), zone) !== pub.day) paint();
+  if (chosen !== 'cs' || src !== 'primo' || day(new Date(), zone) !== pub.day) paint();
+  // Klik na odkaz → událost v počítadle (bez cookies). Když počítadlo neběží nebo ho blokuje prohlížeč, nic se nestane.
+  const counted = e => {
+    const a = e.target.closest('a[data-click]');
+    if (!a || (e.type === 'auxclick' && e.button !== 1)) return;
+    try { window.goatcounter?.count?.({path: a.dataset.click, title: a.textContent.trim(), event: true}); } catch {}
+  };
+  main.addEventListener('click', counted);
+  main.addEventListener('auxclick', counted);
   main.addEventListener('click', e => {
     const a = e.target.closest('a[data-lang]');
     if (!a || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;

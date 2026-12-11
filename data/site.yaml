@@ -15,6 +15,12 @@
 
 timezone: Europe/Prague
 
+# Počítadlo návštěv a kliků bez cookies (GoatCounter, https://www.goatcounter.com/help/terms).
+# Návštěvy podle utm_source/utm_campaign z bio odkazů, kliky jako události „klik-<položka>-<zdroj>“.
+# Prázdné nebo TODO = žádný skript na stránce. Účet zakládá člověk (podmínky), kód webu: draugskald.
+analytics:
+  goatcounter: https://draugskald.goatcounter.com/count
+
 site:
   url: https://draugskald.github.io/
   wordmark: assets/wordmark.webp
@@ -45,9 +51,9 @@ gifts:
         - {cs: Adventní dar, en: Advent Gift}
       title: {cs: Světlo na prahu, en: Light at the Threshold}
       description:
-        cs: Sedm zimních písní a klidná atmosféra adventu. Stáhni si celé album zdarma a poslechni si ho v klidu bez reklam.
-        en: Seven winter songs and the quiet atmosphere of Advent. Download the full album for free and listen uninterrupted.
-      cta: {cs: Stáhnout album zdarma, en: Download Album Free}
+        cs: Sedm zimních písní a klidná atmosféra adventu. Celé album ti dávám jako dárek – poslechni si ho v klidu, bez reklam.
+        en: Seven winter songs and the quiet of Advent. I'm giving you the whole album as a gift – listen in peace, without ads.
+      cta: {cs: Stáhnout dárek, en: Get the gift}
       cover: assets/svetlo.webp
       url: https://draugskald.gumroad.com/l/pytskx
 
@@ -57,7 +63,7 @@ gifts:
       active_from: "2027-01-01"
       hero_from: "2027-01-01"
       priority: 100
-      price: 16 €+
+      price: {cs: 399 Kč bez DPH, en: CZK 399 excl. VAT}   # rozhodnuto 11. 12. 2026; DPH přičte Gumroad v pokladně
       labels:
         - {cs: Sběratelská edice, en: Collector’s edition}
       title: {cs: Fimbulvetr, en: Fimbulvetr}
