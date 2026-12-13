@@ -26,8 +26,9 @@ const realDate = s => {
 function check(data, root = ROOT) {
   const errors = [];
   const err = (where, msg) => errors.push(`${where}: ${msg}`);
-  const url = (where, u) => {
+  const url = (where, u, subscribe = false) => {
     if (S.isTodo(u)) return;
+    if (subscribe && typeof u === 'string' && S.SUBSCRIBE.test(u)) return;   // úzká výjimka: jen přesný tvar promo odkazu předplatného
     if (typeof u !== 'string' || !/^https:\/\/[^\s]+$/.test(u)) err(where, `odkaz musí být https: ${u}`);
     else if (S.SOCIAL.test(new URL(u).hostname)) err(where, `odkaz na sociální síť je zakázaný: ${u}`);
   };
@@ -44,10 +45,10 @@ function check(data, root = ROOT) {
     if (o.active_from && o.active_until && o.active_from > o.active_until) err(where, 'active_from je po active_until');
     if (o.season !== undefined && o.season !== 'advent' &&
         !(o.season && MD.test(o.season.from) && MD.test(o.season.through))) err(where, 'season je „advent“ nebo {from: "MM-DD", through: "MM-DD"}');
-    url(where, o.url);
+    url(where, o.url, kind === 'subscribe');
     asset(where, o.cover);
     if (S.hasTodo(o)) return;                       // nedoplněná položka: jen varování
-    if (kind === 'gift') {
+    if (kind === 'gift' || kind === 'subscribe') {
       for (const k of ['title', 'cta']) if (!both(o[k])) err(where, `${k} potřebuje cs i en`);
       if (o.description !== undefined && !both(o.description)) err(where, 'description potřebuje cs i en');
       if (o.price !== undefined && !text(o.price)) err(where, 'price je text, nebo {cs, en}');
@@ -55,6 +56,7 @@ function check(data, root = ROOT) {
         if (!both(l)) err(where, 'štítek potřebuje cs i en');
         if (l.from !== undefined && !realDate(l.from)) err(where, `štítek: from není datum: ${l.from}`);
       }
+      if (kind === 'subscribe' && !both(o.description)) err(where, 'description potřebuje cs i en');
     } else if (kind === 'album') {
       if (!text(o.title)) err(where, 'chybí title');
       if (o.description !== undefined && !both(o.description)) err(where, 'description potřebuje cs i en');
@@ -63,7 +65,7 @@ function check(data, root = ROOT) {
   if (typeof data?.timezone !== 'string') err('timezone', 'chybí');
   for (const k of ['wordmark', 'monogram']) { if (!data?.site?.[k]) err('site.' + k, 'chybí'); asset('site.' + k, data?.site?.[k]); }
   if (data?.site?.email !== undefined && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(data.site.email)) err('site.email', `neplatný e-mail: ${data.site.email}`);
-  const needed = ['tagline', 'featured', 'own', 'gifts', 'merch', 'merch_cta', 'listen', ...(data?.amazon?.enabled ? ['amazon', 'amazon_cta'] : [])];
+  const needed = ['tagline', 'featured', 'own', 'gifts', 'merch', 'merch_cta', 'listen', 'support', ...(data?.amazon?.enabled ? ['amazon', 'amazon_cta'] : [])];
   for (const k of needed) if (!both(data?.texts?.[k]) || S.hasTodo(data.texts[k])) err('texts.' + k, 'potřebuje cs i en bez TODO');
   if (!both(data?.footer?.ai_disclaimer) || S.hasTodo(data.footer.ai_disclaimer)) err('footer.ai_disclaimer', 'potřebuje cs i en bez TODO');
   const gc = data?.analytics?.goatcounter;
@@ -73,8 +75,9 @@ function check(data, root = ROOT) {
   if (typeof data?.amazon?.enabled !== 'boolean') err('amazon.enabled', 'musí být true nebo false');
   (data?.amazon?.albums || []).forEach((o, i) => item(`amazon.albums[${i}]`, o, 'album'));
   item('merch', data?.merch, 'merch');
+  item('subscribe', data?.subscribe, 'subscribe');
   (data?.listen || []).forEach((o, i) => { if (!text(o.title)) err(`listen[${i}]`, 'chybí title'); url(`listen[${i}]`, o.url); if (S.isTodo(o.url)) err(`listen[${i}]`, 'TODO'); });
-  const ids = [...(data?.gifts?.items || []), ...(data?.amazon?.albums || [])].map(o => o?.id);
+  const ids = [...(data?.gifts?.items || []), ...(data?.amazon?.albums || []), data?.subscribe].map(o => o?.id).filter(Boolean);
   ids.filter((x, i) => ids.indexOf(x) !== i).forEach(x => err('id', `duplicitní id ${x}`));
   return errors;
 }

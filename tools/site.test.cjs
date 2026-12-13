@@ -105,7 +105,11 @@ test('Amazon vypnutý celý, po zapnutí podle enabled a active_from', () => {
 test('evergreen vypnutý; když se zapne, nastoupí jen mimo sezónní okno', () => {
   assert.equal(data.gifts.evergreen_fallback.enabled, false);
   assert.equal(S.resolve(data, '2026-12-26').gifts.length, 0);
-  assert.doesNotMatch(html(data, '2026-12-26'), /class="hero"|<form|subscribe/i);
+  assert.doesNotMatch(html(data, '2026-12-26'), /class="hero"|<form/i);
+  // /subscribe/ smí být jen ve vedlejší kartě předplatného, nikdy v hlavní kartě ani u evergreen
+  const sub = html(data, '2026-12-26');
+  assert.equal((sub.match(/\/subscribe\//g) || []).length, 1);
+  assert.match(sub, /<article class="minor" data-offer="predplatne">[\s\S]*\/subscribe\/[\s\S]*<\/article>/);
   const d = filled();
   Object.assign(d.gifts.evergreen_fallback, {enabled: true, labels: [{cs: 'Dar', en: 'Gift'}], title: {cs: 'Dar', en: 'Gift'},
     cta: {cs: 'Stáhnout', en: 'Download'}, url: 'https://draugskald.gumroad.com/l/dar'});
@@ -173,7 +177,7 @@ test('build: dist obsahuje jen používané obaly', () => {
 
 test('veřejné texty bez slova „zdarma“ / „free“ v obou jazycích', () => {
   const d = filled();
-  for (const day of ['2026-12-11', '2027-01-01']) for (const lang of ['cs', 'en'])
+  for (const day of ['2026-12-11', '2026-12-19', '2027-01-01']) for (const lang of ['cs', 'en'])
     assert.doesNotMatch(html(d, day, lang), /zdarma|\bfree\b/i, `${day} ${lang}`);
 });
 
@@ -202,4 +206,48 @@ test('počítadlo GoatCounter: skript jen s platnou adresou, bez cookies', () =>
   const bad = structuredClone(data); bad.analytics = {goatcounter: 'https://evil.example/count'};
   assert.equal(B.check(bad).length, 1);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'site.js'), 'utf8'), /document\.cookie/);
+});
+
+test('předplatné: do 18. 12. ani text, ani odkaz ve stránce a v dist; od 19. 12. vedlejší karta s UTM a klikem', () => {
+  const sub = data.subscribe;
+  assert.equal(sub.id, 'predplatne');
+  assert.equal(sub.active_from, '2026-12-19');
+  for (const day of ['2026-12-09', '2026-12-18']) {
+    assert.equal(S.resolve(data, day).subscribe, undefined, day);
+    assert.doesNotMatch(page(data, day), /subscribe|facebook|předplat|subscri|29 Kč|CZK 29/i, day);
+  }
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'draugskald-'));
+  B.build({today: '2026-12-18', out});
+  assert.doesNotMatch(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), /subscribe|facebook|předplat/i);
+  fs.rmSync(out, {recursive: true, force: true});
+  for (const day of ['2026-12-19', '2026-12-26', '2027-01-01']) {
+    const cs = html(data, day, 'cs', 'instagram');
+    assert.ok(cs.includes('href="https://www.facebook.com/61590435763093/subscribe/?utm_source=rozcestnik&amp;utm_medium=instagram&amp;utm_campaign=predplatne" data-click="klik-predplatne-instagram"'), day);
+    assert.match(cs, /Předplatitelům píšu dřív, co chystám, ukazuju, jak písně a videa vznikají, a jednou měsíčně odpovídám na dotazy\. Stojí to 29 Kč měsíčně\. Děkuju za podporu\./);
+    assert.ok(html(data, day, 'cs').includes('utm_medium=primo&amp;utm_campaign=predplatne'));
+    assert.match(html(data, day, 'en'), /CZK 29 a month/);
+    assert.doesNotMatch(cs.replace(/href="[^"]*"/g, ''), /facebook/i);   // sít se v textu nejmenuje
+    assert.equal((cs.match(/class="cta"/g) || []).length, day === '2026-12-19' ? 1 : 0);   // hlavní tlačítko je jen dar, předplatné je vedlejší
+    const i = cs.indexOf('data-offer="predplatne"');
+    assert.ok(i < cs.indexOf('class="listen"') && (day !== '2026-12-19' || i > cs.indexOf('class="hero"')), 'pod hlavní kartou, před poslechem');
+  }
+});
+
+test('předplatné: výjimka ze zákazu sítí je úzká – jen přesný tvar u položky subscribe', () => {
+  assert.deepEqual(B.check(data), []);
+  const set = u => { const d = structuredClone(data); d.subscribe.url = u; return B.check(d); };
+  assert.deepEqual(set('https://www.facebook.com/61590435763093/subscribe/'), []);
+  for (const u of ['https://www.facebook.com/61590435763093/', 'https://www.facebook.com/61590435763093/subscribe', 'https://www.facebook.com/abc/subscribe/',
+    'https://m.facebook.com/61590435763093/subscribe/', 'https://www.facebook.com/61590435763093/subscribe/?x=1', 'https://www.instagram.com/61590435763093/subscribe/',
+    'http://www.facebook.com/61590435763093/subscribe/'])
+    assert.ok(set(u).some(e => e.includes('subscribe: odkaz') || e.includes('sociální síť') || e.includes('https')), u);
+  // jinde zůstává zákaz, i s přesným tvarem
+  const d = filled();
+  d.gifts.items[0].url = 'https://www.facebook.com/61590435763093/subscribe/';
+  assert.ok(B.check(d).some(e => e.includes('sociální síť')));
+  const l = filled();
+  l.listen.push({title: 'Promo', url: 'https://www.facebook.com/61590435763093/subscribe/'});
+  assert.ok(B.check(l).some(e => e.includes('sociální síť')));
+  // odkaz jiný než promo předplatného se nepřepíše UTM
+  assert.equal(S.outbound('https://www.facebook.com/page', 'x', 'instagram'), 'https://www.facebook.com/page');
 });

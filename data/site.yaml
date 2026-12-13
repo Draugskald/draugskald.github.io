@@ -12,6 +12,7 @@
 #   labels: seznam {from, cs, en} → štítek karty se přepne podle data
 #   Hodnota začínající „TODO“ → položka se nezobrazí a build vypíše varování (nic nedoplněného nejde ven).
 # Odkazy jen https a nikdy na sociální sítě (Facebook, Instagram, TikTok, YouTube) – build to odmítne.
+# Jediná výjimka: položka `subscribe` smí mít promo odkaz předplatného přesně v tvaru https://www.facebook.com/<číslice>/subscribe/.
 
 timezone: Europe/Prague
 
@@ -36,6 +37,7 @@ texts:
   gifts: {cs: Další dary a edice, en: More gifts and editions}
   merch: {cs: Oficiální merch, en: Official merch}
   merch_cta: {cs: Otevřít obchod, en: Visit the shop}
+  support: {cs: Podpora, en: Support}
   listen: {cs: Poslech, en: Listen}
   # amazon a amazon_cta jsou potřeba, až se sekce Amazon zapne (s kurátorským kritériem výběru)
 
@@ -116,6 +118,18 @@ merch:
   id: merch
   enabled: false
   url: TODO odkaz na obchod Fourthwall
+
+# Vedlejší karta předplatného (pod nabídkou a dary, před poslechem). Veřejně až od 19. 12. 2026; síť se v textu nejmenuje.
+subscribe:
+  id: predplatne
+  enabled: true
+  active_from: "2026-12-19"
+  title: {cs: Předplatné, en: Subscription}
+  description:
+    cs: Předplatitelům píšu dřív, co chystám, ukazuju, jak písně a videa vznikají, a jednou měsíčně odpovídám na dotazy. Stojí to 29 Kč měsíčně. Děkuju za podporu.
+    en: I write to subscribers earlier about what I'm preparing, I show how songs and videos are made, and once a month I answer questions. It costs CZK 29 a month. Thank you for your support.
+  cta: {cs: Přidat se, en: Join}
+  url: https://www.facebook.com/61590435763093/subscribe/
 
 # Tichý poslech úplně dole – jen audio přehrávače.
 listen:

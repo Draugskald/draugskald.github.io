@@ -4,6 +4,9 @@
 const LANGS = ['cs', 'en'];
 const SOCIAL = /(^|\.)(facebook\.com|fb\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|linktr\.ee)(\/|$)/i;
 
+// Jediná výjimka ze zákazu sítí: promo odkaz předplatného přesně v tomto tvaru (jen u položky `subscribe`).
+const SUBSCRIBE = /^https:\/\/www\.facebook\.com\/\d+\/subscribe\/$/;
+
 const esc = s => String(s ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
 
 // Kalendářní den (RRRR-MM-DD) v daném časovém pásmu.
@@ -30,7 +33,7 @@ const source = x => /^[a-z0-9-]{1,30}$/.test(x || '') ? x : 'primo';
 function outbound(url, id, src) {
   let u;
   try { u = new URL(url); } catch { return url; }
-  if (!/(^|\.)gumroad\.com$/i.test(u.hostname)) return url;
+  if (!/(^|\.)gumroad\.com$/i.test(u.hostname) && !SUBSCRIBE.test(url)) return url;
   u.searchParams.set('utm_source', 'rozcestnik');
   u.searchParams.set('utm_medium', source(src));
   u.searchParams.set('utm_campaign', id);
@@ -96,17 +99,18 @@ function resolve(data, today) {
     day: today,
     site: data.site,
     analytics: data.analytics || {},
-    texts: {...data.texts, ai_disclaimer: data.footer.ai_disclaimer},
+    texts: {...Object.fromEntries(Object.entries(data.texts).filter(([k]) => k !== 'support' || isLive(data.subscribe, today))), ai_disclaimer: data.footer.ai_disclaimer},
     gifts: live.map(card),
     amazon: amazon.map(o => ({...pick(o, ['id', 'title', 'description', 'cover', 'url']), until: window_(o, today).until})),
     merch: isLive(data.merch, today) ? {...pick(data.merch, ['id', 'title', 'description', 'url']), until: window_(data.merch, today).until} : null,
+    ...(isLive(data.subscribe, today) ? {subscribe: {...pick(data.subscribe, ['id', 'title', 'description', 'cta', 'url']), until: window_(data.subscribe, today).until}} : {}),
     listen: data.listen || []
   };
 }
 
 // Položky s hodnotou TODO, které by jinak šly na stránku (pro varování v buildu).
 function pending(data) {
-  const all = [...(data.gifts?.items || []), data.gifts?.evergreen_fallback, ...(data.amazon?.albums || []), data.merch];
+  const all = [...(data.gifts?.items || []), data.gifts?.evergreen_fallback, ...(data.amazon?.albums || []), data.merch, data.subscribe];
   return all.filter(o => o && o.enabled === true && hasTodo(o))
     .map(o => `${o.id}${o.active_from ? ' (od ' + o.active_from + ')' : ''}: ` +
       Object.entries(o).filter(([, v]) => hasTodo(v)).map(([k]) => k).join(', '));
@@ -125,6 +129,7 @@ function render(pub, today, lang, src) {
   const [hero, rest] = pickHero(pub.gifts.filter(current), today);
   const amazon = pub.amazon.filter(current);
   const merch = pub.merch && current(pub.merch) ? pub.merch : null;
+  const subscribe = pub.subscribe && current(pub.subscribe) ? pub.subscribe : null;
   const badge = o => {
     const parts = [o.label && loc(o.label), o.price && loc(o.price)].filter(Boolean);
     return parts.length ? `<p class="badge${o.seasonal ? ' seasonal' : ''}">${parts.join(' · ')}</p>` : '';
@@ -150,6 +155,9 @@ function render(pub, today, lang, src) {
     (merch ? `<section class="more" aria-labelledby="merch"><h2 id="merch" class="label">${t('merch')}</h2><article class="minor" data-offer="merch"><div>` +
       (merch.title ? `<h4>${loc(merch.title)}</h4>` : '') + (merch.description ? `<p>${loc(merch.description)}</p>` : '') +
       `<a class="secondary" href="${esc(merch.url)}">${t('merch_cta')}</a></div></article></section>` : '') +
+    (subscribe ? `<section class="more" aria-labelledby="support"><h2 id="support" class="label">${t('support')}</h2><article class="minor" data-offer="${esc(subscribe.id)}"><div>` +
+      `<h4>${loc(subscribe.title)}</h4><p>${loc(subscribe.description)}</p>` +
+      `<a class="secondary" href="${esc(outbound(subscribe.url, subscribe.id, src))}" data-click="${esc(clickName(subscribe.id, src))}">${loc(subscribe.cta)}</a></div></article></section>` : '') +
     `<section class="listen" aria-labelledby="listen"><h2 id="listen" class="label">${t('listen')}</h2><div class="listen-row">` +
       pub.listen.map(o => `<a href="${esc(o.url)}" data-click="${esc(clickName(o.title, src))}">${esc(o.title)}<span aria-hidden="true">↗</span></a>`).join('') + '</div></section>' +
     `<footer class="foot">${pub.site.monogram ? `<img class="monogram" src="${esc(pub.site.monogram)}" width="183" height="110" alt="DD">` : ''}` +
@@ -157,7 +165,7 @@ function render(pub, today, lang, src) {
     (pub.site.email ? `<p><a class="mail" href="mailto:${esc(pub.site.email)}">${esc(pub.site.email)}</a></p>` : '') + '</footer>';
 }
 
-if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, source, outbound, clickName, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, pickHero, render};
+if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, SUBSCRIBE, source, outbound, clickName, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, pickHero, render};
 if (typeof document !== 'undefined') {
   const pub = JSON.parse(document.getElementById('site-data').textContent);
   const main = document.querySelector('main');
