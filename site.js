@@ -110,7 +110,7 @@ function resolve(data, today) {
 
       ...pick(data.en_album, ['id', 'title', 'description']),
 
-      links: (data.en_album.links || []).map(o => pick(o, ['id', 'title', 'url'])),
+      links: (data.en_album.links || []).map(o => pick(o, ['id', 'title', 'label', 'logo', 'url'])),
 
       until: window_(data.en_album, today).until
 
@@ -163,7 +163,8 @@ function render(pub, today, lang, src) {
 
     `<div class="listen-row en-links">` + enAlbum.links.map((o, i) =>
 
-      `<a class="${i === 0 ? 'cta en-cta' : 'secondary en-secondary'}" href="${esc(o.url)}" data-click="${esc(clickName(o.id, src))}">${esc(o.title)}<span aria-hidden="true">↗</span></a>`).join('') +
+      `<a class="en-link${i === 0 ? ' en-first' : ''}" href="${esc(o.url)}" data-click="${esc(clickName(o.id, src))}" aria-label="${esc(o.label || o.title)}"><span class="en-label">${esc(o.label || o.title)}</span>` +
+      (o.logo ? `<span class="en-logo${o.id === 'amazon-buy' ? ' en-logo-amazon' : ''}"><img src="${esc(o.logo)}" alt="${esc(o.title)}" loading="lazy"></span>` : '') + `</a>`).join('') +
 
     `</div></div></article></section>` : '';
   return `<header class="top"><nav class="language" aria-label="Language / Jazyk">${nav}</nav>` +

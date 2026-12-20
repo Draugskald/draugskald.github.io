@@ -108,9 +108,14 @@ a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-rad
 .listen-row a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--edge-soft); border-radius: 999px; color: var(--ash); font-size: .9rem; text-decoration: none; }
 .listen-row a span { color: var(--ash-dim); font-size: .8em; }
 .listen-row a:hover { color: var(--ink); border-color: var(--edge); }
-.en-links { justify-content: flex-start; margin-top: 18px; }
-.en-links .en-cta { min-height: 44px; padding: 0 20px; }
-.en-links .en-secondary { margin-top: 0; min-height: 44px; align-items: center; }
+.en-links { display: grid; gap: 12px; margin-top: 18px; }
+.en-links .en-link { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 72px; padding: 12px 18px; border: 1px solid var(--edge-soft); border-radius: 14px; background: var(--stone); color: var(--ink); text-decoration: none; }
+.en-links .en-first { border-color: var(--edge); }
+.en-links .en-label { font-size: 1.1rem; white-space: nowrap; }
+.en-links .en-logo { display: flex; align-items: center; justify-content: flex-end; min-width: 150px; }
+.en-links .en-logo img { display: block; max-height: 38px; max-width: 170px; width: auto; height: auto; }
+.en-links .en-logo-amazon { background: #f4f1ea; border-radius: 8px; padding: 5px 9px; min-width: 0; }
+.en-links .en-logo-amazon img { max-height: 40px; }
 
 /* Patička */
 .foot { margin-top: 30px; text-align: center; color: var(--ash-dim); font-size: .8rem; line-height: 1.5; }

@@ -147,13 +147,13 @@ en_album:
 
   links:
 
-    - {id: spotify, title: Spotify, url: "https://open.spotify.com/album/0PsIRhkDtVavycnrasnDd0"}
+    - {id: spotify, title: Spotify, label: "Listen on Spotify", logo: assets/logo-spotify-white.svg, url: "https://open.spotify.com/album/0PsIRhkDtVavycnrasnDd0"}
 
-    - {id: apple-music, title: Apple Music, url: "https://music.apple.com/us/album/vanaheimr-in-a-different-tongue/6832599705"}
+    - {id: apple-music, title: Apple Music, label: "Listen on Apple Music", logo: assets/badge-apple-music.svg, url: "https://music.apple.com/us/album/vanaheimr-in-a-different-tongue/6832599705"}
 
-    - {id: youtube, title: YouTube, url: "https://www.youtube.com/@draugskald"}
+    - {id: youtube, title: YouTube, label: "Watch on YouTube", logo: assets/logo-youtube.svg, url: "https://www.youtube.com/@draugskald"}
 
-    - {id: amazon-buy, title: "Own the album", url: "https://www.amazon.com/dp/B0HR2176M2"}
+    - {id: amazon-buy, title: "Own the album", label: "Own the album", logo: assets/badge-amazon.svg, url: "https://www.amazon.com/dp/B0HR2176M2"}
 
 
 # Tichý poslech úplně dole – jen audio přehrávače.
