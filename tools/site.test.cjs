@@ -174,7 +174,7 @@ test('build: dist obsahuje jen používané obaly', () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'draugskald-'));
   B.build({today: '2026-12-09', out});
   const files = fs.readdirSync(path.join(out, 'assets'));
-  assert.deepEqual(files.sort(), ['monogram.webp', 'svetlo.webp', 'wordmark.webp']);
+  assert.deepEqual(files.sort(), ['badge-amazon.svg', 'badge-apple-music.svg', 'logo-spotify-white.svg', 'logo-youtube.svg', 'monogram.webp', 'svetlo.webp', 'wordmark.webp']);
   assert.ok(fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, '.nojekyll')));
   fs.rmSync(out, {recursive: true, force: true});
 });
