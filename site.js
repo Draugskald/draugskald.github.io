@@ -104,7 +104,17 @@ function resolve(data, today) {
     amazon: amazon.map(o => ({...pick(o, ['id', 'title', 'description', 'cover', 'url']), until: window_(o, today).until})),
     merch: isLive(data.merch, today) ? {...pick(data.merch, ['id', 'title', 'description', 'url']), until: window_(data.merch, today).until} : null,
     ...(isLive(data.subscribe, today) ? {subscribe: {...pick(data.subscribe, ['id', 'title', 'description', 'cta', 'url']), until: window_(data.subscribe, today).until}} : {}),
-    listen: data.listen || []
+    listen: data.listen || [],
+
+    en_album: isLive(data.en_album, today) ? {
+
+      ...pick(data.en_album, ['id', 'title', 'description']),
+
+      links: (data.en_album.links || []).map(o => pick(o, ['id', 'title', 'url'])),
+
+      until: window_(data.en_album, today).until
+
+    } : null
   };
 }
 
@@ -141,25 +151,41 @@ function render(pub, today, lang, src) {
   const minorCard = o => `<article class="minor" data-offer="${esc(o.id)}">${cover(o, 'minor-cover')}<div>` +
     badge(o) + `<h4>${loc(o.title)}</h4>` + (o.description ? `<p>${loc(o.description)}</p>` : '') +
     `<a class="secondary" href="${esc(outbound(o.url, o.id, src))}" data-click="${esc(clickName(o.id, src))}">${loc(o.cta)}</a></div></article>`;
-  const nav = LANGS.map(l => `<a href="?lang=${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${l === 'cs' ? 'CZ' : 'EN'}</a>`).join('<span aria-hidden="true">/</span>');
+  const nav = LANGS.map(l => `<a href="${l === 'en' ? 'en/?lang=en' : '../?lang=cs'}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="true"' : ''}>${l === 'cs' ? 'CZ' : 'EN'}</a>`).join('<span aria-hidden="true">/</span>');
+
+  const enAlbum = lang === 'en' && pub.en_album && current(pub.en_album) ? pub.en_album : null;
+
+  const enSection = enAlbum ? `<section class="featured" aria-labelledby="en-album"><article class="hero" data-offer="${esc(enAlbum.id)}"><div class="hero-body">` +
+
+    `<p class="badge">New album</p><h3 id="en-album">${esc(enAlbum.title)}</h3>` +
+
+    (enAlbum.description ? `<p class="hero-text">${esc(enAlbum.description)}</p>` : '') +
+
+    `<div class="listen-row en-links">` + enAlbum.links.map((o, i) =>
+
+      `<a class="${i === 0 ? 'cta en-cta' : 'secondary en-secondary'}" href="${esc(o.url)}" data-click="${esc(clickName(o.id, src))}">${esc(o.title)}<span aria-hidden="true">↗</span></a>`).join('') +
+
+    `</div></div></article></section>` : '';
   return `<header class="top"><nav class="language" aria-label="Language / Jazyk">${nav}</nav>` +
     `<h1 class="wordmark"><img src="${esc(pub.site.wordmark)}" width="539" height="124" alt="Draugskald"></h1>` +
     `<p class="tagline">${t('tagline')}</p></header>` +
-    (hero ? `<section class="featured" aria-labelledby="featured"><h2 id="featured" class="visually-hidden">${t('featured')}</h2>${heroCard(hero)}</section>` : '') +
-    (rest.length || amazon.length ? `<section class="more" aria-labelledby="own"><h2 id="own" class="label">${t('own')}</h2>` +
+    enSection +
+
+    (!enAlbum && hero ? `<section class="featured" aria-labelledby="featured"><h2 id="featured" class="visually-hidden">${t('featured')}</h2>${heroCard(hero)}</section>` : '') +
+    (!enAlbum && (rest.length || amazon.length) ? `<section class="more" aria-labelledby="own"><h2 id="own" class="label">${t('own')}</h2>` +
       (rest.length ? rest.map(minorCard).join('') : '') +
       (amazon.length ? `<h3 class="label">${t('amazon')}</h3>` + amazon.map(o =>
         `<article class="minor" data-album="${esc(o.id)}">${cover(o, 'minor-cover')}<div><h4>${loc(o.title)}</h4>` +
         (o.description ? `<p>${loc(o.description)}</p>` : '') + `<a class="secondary" href="${esc(o.url)}">${t('amazon_cta')}</a></div></article>`).join('') : '') +
       '</section>' : '') +
-    (merch ? `<section class="more" aria-labelledby="merch"><h2 id="merch" class="label">${t('merch')}</h2><article class="minor" data-offer="merch"><div>` +
+    (!enAlbum && merch ? `<section class="more" aria-labelledby="merch"><h2 id="merch" class="label">${t('merch')}</h2><article class="minor" data-offer="merch"><div>` +
       (merch.title ? `<h4>${loc(merch.title)}</h4>` : '') + (merch.description ? `<p>${loc(merch.description)}</p>` : '') +
       `<a class="secondary" href="${esc(merch.url)}">${t('merch_cta')}</a></div></article></section>` : '') +
-    (subscribe ? `<section class="more" aria-labelledby="support"><h2 id="support" class="label">${t('support')}</h2><article class="minor" data-offer="${esc(subscribe.id)}"><div>` +
+    (!enAlbum && subscribe ? `<section class="more" aria-labelledby="support"><h2 id="support" class="label">${t('support')}</h2><article class="minor" data-offer="${esc(subscribe.id)}"><div>` +
       `<h4>${loc(subscribe.title)}</h4><p>${loc(subscribe.description)}</p>` +
       `<a class="secondary" href="${esc(outbound(subscribe.url, subscribe.id, src))}" data-click="${esc(clickName(subscribe.id, src))}">${loc(subscribe.cta)}</a></div></article></section>` : '') +
-    `<section class="listen" aria-labelledby="listen"><h2 id="listen" class="label">${t('listen')}</h2><div class="listen-row">` +
-      pub.listen.map(o => `<a href="${esc(o.url)}" data-click="${esc(clickName(o.title, src))}">${esc(o.title)}<span aria-hidden="true">↗</span></a>`).join('') + '</div></section>' +
+    (enAlbum ? '' : `<section class="listen" aria-labelledby="listen"><h2 id="listen" class="label">${t('listen')}</h2><div class="listen-row">` +
+      pub.listen.map(o => `<a href="${esc(o.url)}" data-click="${esc(clickName(o.title, src))}">${esc(o.title)}<span aria-hidden="true">↗</span></a>`).join('') + '</div></section>') +
     `<footer class="foot">${pub.site.monogram ? `<img class="monogram" src="${esc(pub.site.monogram)}" width="183" height="110" alt="DD">` : ''}` +
     `<p>${t('ai_disclaimer')}</p>` +
     (pub.site.email ? `<p><a class="mail" href="mailto:${esc(pub.site.email)}">${esc(pub.site.email)}</a></p>` : '') + '</footer>';
@@ -174,7 +200,7 @@ if (typeof document !== 'undefined') {
   const params = new URL(location.href).searchParams;
   const asked = params.get('lang');
   const src = source(params.get('utm_source'));
-  let chosen = LANGS.includes(asked) ? asked : LANGS.includes(saved()) ? saved() : language(navigator.language);
+  let chosen = pub.page_lang || (LANGS.includes(asked) ? asked : LANGS.includes(saved()) ? saved() : language(navigator.language));
   const paint = () => {
     document.documentElement.lang = chosen;
     const d = document.querySelector('meta[name=description]');
@@ -193,6 +219,7 @@ if (typeof document !== 'undefined') {
   main.addEventListener('click', e => {
     const a = e.target.closest('a[data-lang]');
     if (!a || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (pub.page_lang && a.dataset.lang !== pub.page_lang) return;
     e.preventDefault();
     chosen = a.dataset.lang;
     try { localStorage.setItem('ds-language', chosen); } catch {}

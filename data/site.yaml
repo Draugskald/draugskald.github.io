@@ -105,7 +105,7 @@ amazon:
       enabled: true
       active_from: "2026-12-18"
       title: "Vanaheimr: In a Different Tongue"
-      url: TODO odkaz na album na Amazonu (známý až po vydání)
+      url: https://www.amazon.com/dp/B0HR2176M2
     - id: midgardr
       enabled: false
       title: Miðgarðr
@@ -130,6 +130,31 @@ subscribe:
     en: I write to subscribers earlier about what I'm preparing, I show how songs and videos are made, and once a month I answer questions. It costs CZK 29 a month. Thank you for your support.
   cta: {cs: Přidat se, en: Join}
   url: https://www.facebook.com/61590435763093/subscribe/
+
+# Anglický rozcestník alba (/en/): jen anglická větev, bez českého dárku a předplatného.
+# Pořadí podle fáze posluchače: poslech bez platební bariéry nahoře, koupě až dole.
+# Návštěvu i kliky měří GoatCounter; zdroj kusu nese utm_source v odkazu prvního komentáře.
+
+en_album:
+
+  enabled: true
+
+  id: vanaheimr-en-listen
+
+  title: "Vanaheimr: In a Different Tongue"
+
+  description: "My new album in English. Listen to the whole story first — own it only if it stays with you."
+
+  links:
+
+    - {id: spotify, title: Spotify, url: "https://open.spotify.com/album/0PsIRhkDtVavycnrasnDd0"}
+
+    - {id: apple-music, title: Apple Music, url: "https://music.apple.com/us/album/vanaheimr-in-a-different-tongue/6832599705"}
+
+    - {id: youtube, title: YouTube, url: "https://www.youtube.com/@draugskald"}
+
+    - {id: amazon-buy, title: "Own the album", url: "https://www.amazon.com/dp/B0HR2176M2"}
+
 
 # Tichý poslech úplně dole – jen audio přehrávače.
 listen:

@@ -77,17 +77,48 @@ function check(data, root = ROOT) {
   item('merch', data?.merch, 'merch');
   item('subscribe', data?.subscribe, 'subscribe');
   (data?.listen || []).forEach((o, i) => { if (!text(o.title)) err(`listen[${i}]`, 'chybí title'); url(`listen[${i}]`, o.url); if (S.isTodo(o.url)) err(`listen[${i}]`, 'TODO'); });
+
+  const ea = data?.en_album;
+
+  if (ea !== undefined) {
+
+    if (typeof ea.enabled !== 'boolean') err('en_album.enabled', 'musí být true nebo false');
+
+    else if (ea.enabled && !S.hasTodo(ea)) {
+
+      if (!text(ea.title)) err('en_album', 'chybí title');
+
+      if (!Array.isArray(ea.links) || !ea.links.length) err('en_album.links', 'chybí odkazy');
+
+      (ea.links || []).forEach((o, i) => {
+
+        if (!text(o.id) || !text(o.title)) err(`en_album.links[${i}]`, 'chybí id/title');
+
+        // Jediná výjimka ze zákazu sítí vedle subscribe: YouTube kanál v anglickém rozcestníku.
+
+        if (typeof o.url !== 'string' || !/^https:\/\/[^\s]+$/.test(o.url)) err(`en_album.links[${i}]`, `odkaz musí být https: ${o.url}`);
+
+        else if (S.SOCIAL.test(new URL(o.url).hostname) && !/(^|\.)youtube\.com$/i.test(new URL(o.url).hostname))
+
+          err(`en_album.links[${i}]`, `odkaz na sociální síť je zakázaný: ${o.url}`);
+
+      });
+
+    }
+
+  }
   const ids = [...(data?.gifts?.items || []), ...(data?.amazon?.albums || []), data?.subscribe].map(o => o?.id).filter(Boolean);
   ids.filter((x, i) => ids.indexOf(x) !== i).forEach(x => err('id', `duplicitní id ${x}`));
   return errors;
 }
 
 function page(pub, lang = 'cs') {
+  pub = {...pub, page_lang: lang};
   const json = JSON.stringify(pub).replace(/</g, '\\u003c');
   const desc = esc(pub.texts.tagline[lang]);
   return `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Draugskald</title><link rel="canonical" href="${esc(pub.site.url)}">
+<title>Draugskald</title><link rel="canonical" href="${esc(pub.site.url)}${lang === 'en' ? 'en/' : ''}">${lang === 'en' ? '<base href="../">' : ''}
 <meta name="description" content="${desc}"><meta name="theme-color" content="#121214">
 <meta property="og:type" content="website"><meta property="og:title" content="Draugskald"><meta property="og:description" content="${desc}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -120,7 +151,13 @@ function build({today, out = path.join(ROOT, 'dist'), data = load()} = {}) {
   fs.rmSync(out, {recursive: true, force: true});
   fs.mkdirSync(path.join(out, 'assets'), {recursive: true});
   for (const f of ['site.js', 'style.css', ...usedAssets(pub)]) fs.copyFileSync(path.join(ROOT, f), path.join(out, f));
-  fs.writeFileSync(path.join(out, 'index.html'), page(pub));
+  fs.writeFileSync(path.join(out, 'index.html'), page({...pub, en_album: null}));
+  if (pub.en_album) {
+    const enPub = {...pub, gifts: [], amazon: [], merch: null};
+    delete enPub.subscribe;
+    fs.mkdirSync(path.join(out, 'en'), {recursive: true});
+    fs.writeFileSync(path.join(out, 'en', 'index.html'), page(enPub, 'en'));
+  }
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   return {pub, warnings: S.pending(data)};
 }

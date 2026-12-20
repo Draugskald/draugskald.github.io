@@ -24,3 +24,4 @@ Místně: `npm ci && npm test && npm run build`, nebo `node tools/build.cjs --da
 - Návštěvy: bio odkazy nesou `utm_source=<síť>&utm_medium=bio&utm_campaign=rozcestnik`, GoatCounter je ukazuje v přehledu Campaigns.
 - Kliky: události `klik-<položka>-<síť>` (např. `klik-svetlo-na-prahu-instagram`, `klik-spotify-facebook`); bez UTM je síť `primo`.
 - Odchod na Gumroad a na promo odkaz předplatného (`utm_campaign=predplatne`) dostane `utm_source=rozcestnik&utm_medium=<síť návštěvy>&utm_campaign=<id položky>`. Ostatní odkazy beze změny.
+- Anglický rozcestník alba je vlastní stránka `/en/` (`en_album` v `data/site.yaml`): poslech nahoře, koupě až dole, bez českého dárku a předplatného. Odkaz prvního komentáře nese `utm_source=<kus>-<datum>&utm_medium=first-comment&utm_campaign=vanaheimr-en`, takže GoatCounter oddělí návštěvy i kliky podle kusu. YouTube kanál je v `en_album.links` jediná povolená výjimka ze zákazu sítí vedle subscribe.

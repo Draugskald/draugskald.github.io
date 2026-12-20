@@ -9,7 +9,7 @@ const B = require('./build.cjs');
 
 const data = B.load();
 const html = (d, day, lang = 'cs', src) => S.render(S.resolve(d, day), day, lang, src);
-const page = (d, day) => B.page(S.resolve(d, day));
+const page = (d, day) => B.page({...S.resolve(d, day), en_album: null});
 // Kopie dat s doplněnými odkazy (jako až je Honza doplní).
 function filled() {
   const d = structuredClone(data);
@@ -49,9 +49,13 @@ test('dnes: jediná hlavní karta Světlo na prahu s přesným zněním; Fimbulv
   assert.match(p, /Adventní dar/);
   assert.match(p, /Sedm zimních písní a klidná atmosféra adventu\. Celé album ti dávám jako dárek – poslechni si ho v klidu, bez reklam\./);
   assert.match(p, /href="https:\/\/draugskald\.gumroad\.com\/l\/pytskx\?utm_source=rozcestnik&amp;utm_medium=primo&amp;utm_campaign=svetlo-na-prahu" data-click="klik-svetlo-na-prahu-primo">Stáhnout dárek</);
-  const en = html(data, '2026-12-09', 'en');
-  for (const x of ['Advent Gift', 'Light at the Threshold', 'Get the gift',
-    "Seven winter songs and the quiet of Advent. I&#39;m giving you the whole album as a gift – listen in peace, without ads."]) assert.ok(en.includes(x), x);
+  const en = html(data, '2026-12-09', 'en', 'sword-2026-12-21');
+  for (const x of ['Vanaheimr: In a Different Tongue', 'Spotify', 'Apple Music', 'YouTube', 'Own the album',
+    'klik-spotify-sword-2026-12-21', 'klik-amazon-buy-sword-2026-12-21']) assert.ok(en.includes(x), x);
+  assert.doesNotMatch(en, /Advent Gift|Light at the Threshold|Get the gift|Subscription|subscribe\//);
+  assert.ok(en.indexOf('open.spotify.com/album') < en.indexOf('music.apple.com/us/album'));
+  assert.ok(en.indexOf('music.apple.com/us/album') < en.indexOf('youtube.com/@draugskald'));
+  assert.ok(en.indexOf('youtube.com/@draugskald') < en.indexOf('amazon.com/dp/B0HR2176M2'));
   assert.doesNotMatch(p, /fimbulvetr|vanaheimr|midgardr|Miðgarðr|amazon\.com|na Amazonu|on Amazon|Koupit|MP3|WAV|TODO|fourthwall|evergreen|portrait/i);
   assert.equal((p.match(/class="cta"/g) || []).length, 1);
 });
@@ -74,7 +78,7 @@ test('Fimbulvetr: do 31. 12. 2026 ani s doplněným odkazem ve stránce není, o
   const r = S.resolve(d, '2027-01-01');
   assert.equal(S.pickHero(r.gifts, '2027-01-01')[0].id, 'fimbulvetr');
   assert.match(html(d, '2027-01-01'), /Sběratelská edice · 399 Kč bez DPH/);
-  assert.match(html(d, '2027-01-01', 'en'), /Collector’s edition · CZK 399 excl\. VAT/);
+  assert.doesNotMatch(html(d, '2027-01-01', 'en'), /Collector’s edition|Fimbulvetr/);
   assert.ok(S.pending(data).some(w => w.startsWith('fimbulvetr (od 2027-01-01): url')));
 });
 
@@ -127,11 +131,11 @@ test('merch skrytý, po zapnutí jeden blok', () => {
 test('pořadí: hlavička, hlavní karta, poslech, patička s AI textem, DD a e-mailem; žádné sítě ani formulář', () => {
   for (const lang of S.LANGS) {
     const s = html(data, '2026-12-09', lang);
-    const order = ['<header', 'class="hero"', 'class="listen"', '<footer'].map(x => s.indexOf(x));
+    const order = ['<header', 'class="hero"', lang === 'cs' ? 'class="listen"' : 'en-links', '<footer'].map(x => s.indexOf(x));
     assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), lang + ' ' + order);
-    assert.doesNotMatch(s, /facebook\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|<form|<input/i);
-    const listen = s.slice(s.indexOf('class="listen"'), s.indexOf('<footer'));
-    assert.deepEqual([...listen.matchAll(/href="([^"]+)"/g)].map(m => new URL(m[1]).hostname), ['open.spotify.com', 'music.apple.com']);
+    assert.doesNotMatch(s, lang === 'cs' ? /facebook\.com|instagram\.com|tiktok\.com|youtube\.com|youtu\.be|<form|<input/i : /facebook\.com|instagram\.com|tiktok\.com|<form|<input/i);
+    const listen = lang === 'cs' ? s.slice(s.indexOf('class="listen"'), s.indexOf('<footer')) : s.slice(s.indexOf('en-links'), s.indexOf('<footer'));
+    assert.deepEqual([...listen.matchAll(/href="([^"]+)"/g)].map(m => new URL(m[1]).hostname), lang === 'cs' ? ['open.spotify.com', 'music.apple.com'] : ['open.spotify.com', 'music.apple.com', 'www.youtube.com', 'www.amazon.com']);
     const foot = s.slice(s.indexOf('<footer'));
     assert.match(foot, /alt="DD"/);
     assert.match(foot, /mailto:draugskaldmusic@gmail\.com/);
@@ -225,7 +229,7 @@ test('předplatné: do 18. 12. ani text, ani odkaz ve stránce a v dist; od 19. 
     assert.ok(cs.includes('href="https://www.facebook.com/61590435763093/subscribe/?utm_source=rozcestnik&amp;utm_medium=instagram&amp;utm_campaign=predplatne" data-click="klik-predplatne-instagram"'), day);
     assert.match(cs, /Předplatitelům píšu dřív, co chystám, ukazuju, jak písně a videa vznikají, a jednou měsíčně odpovídám na dotazy\. Stojí to 29 Kč měsíčně\. Děkuju za podporu\./);
     assert.ok(html(data, day, 'cs').includes('utm_medium=primo&amp;utm_campaign=predplatne'));
-    assert.match(html(data, day, 'en'), /CZK 29 a month/);
+    assert.doesNotMatch(html(data, day, 'en'), /CZK 29 a month|subscribe\//);
     assert.doesNotMatch(cs.replace(/href="[^"]*"/g, ''), /facebook/i);   // sít se v textu nejmenuje
     assert.equal((cs.match(/class="cta"/g) || []).length, day === '2026-12-19' ? 1 : 0);   // hlavní tlačítko je jen dar, předplatné je vedlejší
     const i = cs.indexOf('data-offer="predplatne"');

@@ -108,6 +108,9 @@ a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-rad
 .listen-row a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--edge-soft); border-radius: 999px; color: var(--ash); font-size: .9rem; text-decoration: none; }
 .listen-row a span { color: var(--ash-dim); font-size: .8em; }
 .listen-row a:hover { color: var(--ink); border-color: var(--edge); }
+.en-links { justify-content: flex-start; margin-top: 18px; }
+.en-links .en-cta { min-height: 44px; padding: 0 20px; }
+.en-links .en-secondary { margin-top: 0; min-height: 44px; align-items: center; }
 
 /* Patička */
 .foot { margin-top: 30px; text-align: center; color: var(--ash-dim); font-size: .8rem; line-height: 1.5; }
