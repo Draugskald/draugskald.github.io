@@ -93,6 +93,7 @@ function check(data, root = ROOT) {
       (ea.links || []).forEach((o, i) => {
 
         if (!text(o.id) || !text(o.title)) err(`en_album.links[${i}]`, 'chybí id/title');
+        asset(`en_album.links[${i}].logo`, o.logo);
 
         // Jediná výjimka ze zákazu sítí vedle subscribe: YouTube kanál v anglickém rozcestníku.
 
@@ -140,6 +141,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt
 function usedAssets(pub) {
   const files = new Set([pub.site.wordmark, pub.site.monogram]);
   for (const o of [...pub.gifts, ...pub.amazon]) if (o.cover) files.add(o.cover);
+  for (const o of pub.en_album?.links || []) if (o.logo) files.add(o.logo);
   return [...files].filter(Boolean);
 }
 
