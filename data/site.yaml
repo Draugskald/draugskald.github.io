@@ -70,7 +70,7 @@ gifts:
         - {cs: Sběratelská edice, en: Collector’s edition}
       title: {cs: Fimbulvetr, en: Fimbulvetr}
       cta: {cs: Pořídit sběratelskou edici, en: Get the collector’s edition}
-      url: TODO odkaz na produkt Fimbulvetr na Gumroadu
+      url: https://draugskald.gumroad.com/l/fimbulvetr
       # description: {cs: …, en: …}            # nepovinné
       # cover: assets/fimbulvetr.webp           # nepovinné; soubor přidat až s odkazem (repo je veřejné)
 

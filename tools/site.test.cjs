@@ -79,7 +79,10 @@ test('Fimbulvetr: do 31. 12. 2026 ani s doplněným odkazem ve stránce není, o
   assert.equal(S.pickHero(r.gifts, '2027-01-01')[0].id, 'fimbulvetr');
   assert.match(html(d, '2027-01-01'), /Sběratelská edice · 399 Kč bez DPH/);
   assert.doesNotMatch(html(d, '2027-01-01', 'en'), /Collector’s edition|Fimbulvetr/);
-  assert.ok(S.pending(data).some(w => w.startsWith('fimbulvetr (od 2027-01-01): url')));
+  // skutečná data: odkaz na edici je doplněný a karta se od 1. 1. ukáže
+  assert.ok(!S.pending(data).some(w => w.startsWith('fimbulvetr')));
+  assert.match(page(data, '2027-01-01'), /href="https:\/\/draugskald\.gumroad\.com\/l\/fimbulvetr\?/);
+  assert.doesNotMatch(page(data, '2026-12-31'), /fimbulvetr/i);
 });
 
 test('hero_from: aktivní položka s pozdějším hero_from zůstane pod hlavní kartou', () => {
@@ -231,7 +234,7 @@ test('předplatné: do 18. 12. ani text, ani odkaz ve stránce a v dist; od 19. 
     assert.ok(html(data, day, 'cs').includes('utm_medium=primo&amp;utm_campaign=predplatne'));
     assert.doesNotMatch(html(data, day, 'en'), /CZK 29 a month|subscribe\//);
     assert.doesNotMatch(cs.replace(/href="[^"]*"/g, ''), /facebook/i);   // sít se v textu nejmenuje
-    assert.equal((cs.match(/class="cta"/g) || []).length, day === '2026-12-19' ? 1 : 0);   // hlavní tlačítko je jen dar, předplatné je vedlejší
+    assert.equal((cs.match(/class="cta"/g) || []).length, day === '2026-12-26' ? 0 : 1);   // hlavní tlačítko má jen dar nebo edice, předplatné je vedlejší
     const i = cs.indexOf('data-offer="predplatne"');
     assert.ok(i < cs.indexOf('class="listen"') && (day !== '2026-12-19' || i > cs.indexOf('class="hero"')), 'pod hlavní kartou, před poslechem');
   }
