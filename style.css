@@ -129,3 +129,11 @@ a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-rad
   .hero-body { padding: 28px 30px 30px; }
 }
 @media (prefers-reduced-motion: reduce) { .cta { transition: none; } }
+
+/* Stránka k písni: tlačítka s oficiálními logy, první je výraznější */
+.play { display: grid; gap: 12px; }
+.play-link { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 10px 18px; border: 1px solid var(--edge); border-radius: 12px; background: var(--ground); color: var(--ink); font-size: 1.12rem; text-decoration: none; }
+.play-link:first-child { min-height: 74px; border: 2px solid var(--amber); }
+.play-link:hover { border-color: var(--amber-hover); }
+.play-link img { display: block; height: 28px; width: auto; }
+.play-link img.play-apple { height: 42px; }

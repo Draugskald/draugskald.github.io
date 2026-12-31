@@ -44,7 +44,7 @@ test('pevné sezónní okno MM-DD i přes Nový rok', () => {
 });
 
 test('dnes: jediná hlavní karta Světlo na prahu s přesným zněním; Fimbulvetr, Amazon ani merch ve stránce nejsou', () => {
-  const p = page(data, '2026-12-09');
+  const p = page({...data, songs: []}, '2026-12-09');
   assert.equal((p.match(/<article class="hero"/g) || []).length, 1);
   assert.match(p, /Adventní dar/);
   assert.match(p, /Sedm zimních písní a klidná atmosféra adventu\. Celé album ti dávám jako dárek – poslechni si ho v klidu, bez reklam\./);
@@ -177,7 +177,7 @@ test('build: dist obsahuje jen používané obaly', () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'draugskald-'));
   B.build({today: '2026-12-09', out});
   const files = fs.readdirSync(path.join(out, 'assets'));
-  assert.deepEqual(files.sort(), ['badge-amazon.svg', 'badge-apple-music.svg', 'logo-spotify-white.svg', 'logo-youtube.svg', 'monogram.webp', 'svetlo.webp', 'wordmark.webp']);
+  assert.deepEqual(files.filter(f => !/^album-/.test(f)).sort(), ['badge-amazon.svg', 'badge-apple-music-cs.svg', 'badge-apple-music.svg', 'logo-spotify-white.svg', 'logo-youtube.svg', 'monogram.webp', 'svetlo.webp', 'wordmark.webp']);
   assert.ok(fs.existsSync(path.join(out, 'index.html')) && fs.existsSync(path.join(out, '.nojekyll')));
   fs.rmSync(out, {recursive: true, force: true});
 });
@@ -257,4 +257,29 @@ test('předplatné: výjimka ze zákazu sítí je úzká – jen přesný tvar u
   assert.ok(B.check(l).some(e => e.includes('sociální síť')));
   // odkaz jiný než promo předplatného se nepřepíše UTM
   assert.equal(S.outbound('https://www.facebook.com/page', 'x', 'instagram'), 'https://www.facebook.com/page');
+});
+
+test('stránka k písni: podle odkazu z příspěvku, pořadí podle zařízení, jinak beze změny', () => {
+  const pub = S.resolve(data, '2027-01-01');
+  const src = 'sto-let-za-noc-2026-12-24';
+  const jine = S.render(pub, '2027-01-01', 'cs', src), apple = S.render(pub, '2027-01-01', 'cs', src, true);
+  const poradi = h => [...h.matchAll(/klik-(youtube|apple|spotify)-pisen-/g)].map(m => m[1]);
+  assert.ok(jine.includes('<h3 id="pisen">Sto let za noc</h3>') && jine.includes('kdSGIZZQprQ&amp;t=671s'));
+  assert.deepEqual(poradi(jine), ['youtube', 'apple', 'spotify']);
+  assert.deepEqual(poradi(apple), ['apple', 'youtube', 'spotify']);
+  assert.ok(jine.indexOf('id="pisen"') < jine.indexOf('data-offer="fimbulvetr"'));
+  for (const s of [src + '-th', 'darek-k-prvnimu-zubu-2027-01-01', 'sto-let-za-noc-oa-2026-12-24']) assert.ok(S.render(pub, '2027-01-01', 'cs', S.source(s)).includes('id="pisen"'), s);
+  for (const s of ['facebook', 'neznama-pisen-2027-01-01', 'sto-let-za-noc', undefined]) assert.ok(!S.render(pub, '2027-01-01', 'cs', s).includes('id="pisen"'), s);
+  assert.ok(!S.render(pub, '2027-01-01', 'en', src).includes('id="pisen"'));
+  assert.ok(S.isApple('Mozilla/5.0 (iPhone; CPU iPhone OS 26_6)') && !S.isApple('Mozilla/5.0 (Linux; Android 16)'));
+});
+
+test('písně: chybějící odkaz tlačítko vynechá, vadný odkaz a dvojí id zastaví build', () => {
+  const d = B.load();
+  const bez = {...d, songs: [{id: 'x', title: 'X', album: 'A', cover: d.songs[0].cover, spotify: d.songs.find(o => o.spotify).spotify}]};
+  assert.deepEqual(B.check(bez), []);
+  const h = S.render(S.resolve(bez, '2027-01-01'), '2027-01-01', 'cs', 'x-2027-01-01');
+  assert.ok(h.includes('klik-spotify-pisen-') && !h.includes('klik-youtube-pisen-'));
+  assert.ok(B.check({...bez, songs: [{...bez.songs[0], spotify: 'https://example.org/x'}]}).length);
+  assert.ok(B.check({...bez, songs: [bez.songs[0], bez.songs[0]]}).length);
 });
