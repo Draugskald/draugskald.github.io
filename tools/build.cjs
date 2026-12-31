@@ -10,7 +10,10 @@ const ROOT = path.join(__dirname, '..');
 
 function load(file = path.join(ROOT, 'data/site.yaml')) {
   // CORE_SCHEMA: data jako 2026-12-18 zůstanou textem, ne objektem Date.
-  return yaml.load(fs.readFileSync(file, 'utf8'), {schema: yaml.CORE_SCHEMA});
+  const data = yaml.load(fs.readFileSync(file, 'utf8'), {schema: yaml.CORE_SCHEMA});
+  const songs = path.join(path.dirname(file), 'songs.json');
+  if (fs.existsSync(songs)) data.songs = JSON.parse(fs.readFileSync(songs, 'utf8'));
+  return data;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -78,6 +81,17 @@ function check(data, root = ROOT) {
   item('subscribe', data?.subscribe, 'subscribe');
   (data?.listen || []).forEach((o, i) => { if (!text(o.title)) err(`listen[${i}]`, 'chybí title'); url(`listen[${i}]`, o.url); if (S.isTodo(o.url)) err(`listen[${i}]`, 'TODO'); });
 
+  (data?.songs || []).forEach((o, i) => {
+    const w = `songs[${i}]`;
+    if (!/^[a-z0-9-]+$/.test(o?.id || '')) err(w, 'id jsou jen malá písmena, číslice a pomlčka');
+    if (!text(o.title) || !text(o.album) || !o.cover) err(w, 'chybí title, album nebo cover');
+    asset(w, o.cover);
+    if (o.youtube !== undefined && !/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}(&t=\d+s)?$/.test(o.youtube)) err(w, `youtube musí být odkaz na video: ${o.youtube}`);
+    if (o.apple !== undefined && !/^https:\/\/music\.apple\.com\/[^\s]+[?&]i=\d+$/.test(o.apple)) err(w, `apple musí být odkaz na skladbu: ${o.apple}`);
+    if (o.spotify !== undefined && !/^https:\/\/open\.spotify\.com\/track\/\w{22}$/.test(o.spotify)) err(w, `spotify musí být odkaz na skladbu: ${o.spotify}`);
+    if (!o.youtube && !o.apple && !o.spotify) err(w, 'chybí odkaz');
+    if ((data.songs || []).findIndex(x => x.id === o.id) !== i) err(w, `duplicitní id ${o.id}`);
+  });
   const ea = data?.en_album;
 
   if (ea !== undefined) {
@@ -141,6 +155,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt
 function usedAssets(pub) {
   const files = new Set([pub.site.wordmark, pub.site.monogram]);
   for (const o of [...pub.gifts, ...pub.amazon]) if (o.cover) files.add(o.cover);
+  for (const o of pub.songs || []) for (const f of [o.cover, 'assets/logo-youtube.svg', 'assets/logo-spotify-white.svg', 'assets/badge-apple-music-cs.svg']) files.add(f);
   for (const o of pub.en_album?.links || []) if (o.logo) files.add(o.logo);
   return [...files].filter(Boolean);
 }
@@ -155,7 +170,7 @@ function build({today, out = path.join(ROOT, 'dist'), data = load()} = {}) {
   for (const f of ['site.js', 'style.css', ...usedAssets(pub)]) fs.copyFileSync(path.join(ROOT, f), path.join(out, f));
   fs.writeFileSync(path.join(out, 'index.html'), page({...pub, en_album: null}));
   if (pub.en_album) {
-    const enPub = {...pub, gifts: [], amazon: [], merch: null};
+    const enPub = {...pub, gifts: [], amazon: [], merch: null, songs: []};
     delete enPub.subscribe;
     fs.mkdirSync(path.join(out, 'en'), {recursive: true});
     fs.writeFileSync(path.join(out, 'en', 'index.html'), page(enPub, 'en'));

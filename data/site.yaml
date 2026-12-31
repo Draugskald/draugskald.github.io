@@ -156,6 +156,9 @@ en_album:
     - {id: amazon-buy, title: "Own the album", label: "Own the album", logo: assets/badge-amazon.svg, url: "https://www.amazon.com/dp/B0HR2176M2"}
 
 
+# Stránky k písním nejsou tady: data/songs.json plní CRM (web_pisne.py), ručně se neupravuje.
+# Odkaz z příspěvku nese v utm_source píseň a den (sto-let-za-noc-2026-12-24, -th = Threads); kdo z něj přijde, vidí nahoře právě ji.
+
 # Tichý poslech úplně dole – jen audio přehrávače.
 listen:
   - {title: Spotify, url: "https://open.spotify.com/artist/490IFbjTWC9wMBrlzPSQjF"}

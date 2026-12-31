@@ -26,7 +26,7 @@ const adventStart = year => {
 const language = x => /^(cs|sk)(?:-|$)/i.test(x || '') ? 'cs' : 'en';
 
 // Zdroj návštěvy z bio odkazu (utm_source), jen malá písmena, číslice a pomlčka; jinak „primo“.
-const source = x => /^[a-z0-9-]{1,30}$/.test(x || '') ? x : 'primo';
+const source = x => /^[a-z0-9-]{1,60}$/.test(x || '') ? x : 'primo';
 
 // Odchozí odkaz na Gumroad dostane UTM: odkud (rozcestník), z jaké sítě návštěva přišla a která nabídka.
 // Ostatní odkazy (Spotify, Apple Music…) zůstanou beze změny.
@@ -105,6 +105,7 @@ function resolve(data, today) {
     merch: isLive(data.merch, today) ? {...pick(data.merch, ['id', 'title', 'description', 'url']), until: window_(data.merch, today).until} : null,
     ...(isLive(data.subscribe, today) ? {subscribe: {...pick(data.subscribe, ['id', 'title', 'description', 'cta', 'url']), until: window_(data.subscribe, today).until}} : {}),
     listen: data.listen || [],
+    songs: data.songs || [],
 
     en_album: isLive(data.en_album, today) ? {
 
@@ -132,11 +133,32 @@ function pickHero(gifts, today) {
   return i < 0 ? [null, gifts] : [gifts[i], gifts.filter((_, j) => j !== i)];
 }
 
-function render(pub, today, lang, src) {
+// Píseň, kvůli které návštěva přišla: utm_source = <píseň>-RRRR-MM-DD, případně -oa před dnem a -th za ním.
+const songOf = (songs, src) => {
+  const m = /^(.+?)(?:-oa)?-\d{4}-\d{2}-\d{2}(?:-th)?$/.exec(src || '');
+  return (m && (songs || []).find(o => o.id === m[1])) || null;
+};
+
+const LOGO = {youtube: ['YouTube', 'assets/logo-youtube.svg'], spotify: ['Spotify', 'assets/logo-spotify-white.svg']};
+// Apple Music platí za přehrání asi dvakrát víc než Spotify: na zařízeních Apple je první. Jinde vede YouTube (hodiny sledování).
+const playOrder = apple => apple ? ['apple', 'youtube', 'spotify'] : ['youtube', 'apple', 'spotify'];
+const isApple = ua => /iPhone|iPad|iPod|Macintosh/.test(ua || '');
+
+function render(pub, today, lang, src, apple = false) {
+  const song = lang === 'cs' ? songOf(pub.songs, src) : null;
   const t = k => esc(typeof pub.texts[k] === 'object' ? pub.texts[k]?.[lang] : pub.texts[k]);
   const loc = v => esc(v && typeof v === 'object' ? v[lang] : v);
   const current = o => !o.until || today <= o.until;   // pojistka v prohlížeči, kdyby se denní build zpozdil
-  const [hero, rest] = pickHero(pub.gifts.filter(current), today);
+  const live = pub.gifts.filter(current);
+  const [hero, rest] = song ? [null, live] : pickHero(live, today);
+  const songCard = song ? `<section class="featured" aria-labelledby="pisen"><article class="hero" data-song="${esc(song.id)}">` +
+    `<img class="hero-cover" src="${esc(song.cover)}" width="820" height="820" alt="Obal alba ${esc(song.album)}"><div class="hero-body">` +
+    `<h3 id="pisen">${esc(song.title)}</h3><p class="hero-text">Z alba ${esc(song.album)}</p>` +
+    `<div class="play">` + playOrder(apple).filter(k => song[k]).map(k => k === 'apple' ?
+      // Oficiální český odznak Apple, nesmí se upravovat.
+      `<a class="play-link" href="${esc(song.apple)}" data-click="${esc(clickName('apple-pisen', src))}"><img class="play-apple" src="assets/badge-apple-music-cs.svg" alt="Poslechnout na Apple Music"></a>` :
+      `<a class="play-link" href="${esc(song[k])}" data-click="${esc(clickName(k + '-pisen', src))}"><span>Pustit na</span><img src="${LOGO[k][1]}" alt="${LOGO[k][0]}"></a>`).join('') +
+    `</div></div></article></section>` : '';
   const amazon = pub.amazon.filter(current);
   const merch = pub.merch && current(pub.merch) ? pub.merch : null;
   const subscribe = pub.subscribe && current(pub.subscribe) ? pub.subscribe : null;
@@ -170,7 +192,7 @@ function render(pub, today, lang, src) {
   return `<header class="top"><nav class="language" aria-label="Language / Jazyk">${nav}</nav>` +
     `<h1 class="wordmark"><img src="${esc(pub.site.wordmark)}" width="539" height="124" alt="Draugskald"></h1>` +
     `<p class="tagline">${t('tagline')}</p></header>` +
-    enSection +
+    enSection + songCard +
 
     (!enAlbum && hero ? `<section class="featured" aria-labelledby="featured"><h2 id="featured" class="visually-hidden">${t('featured')}</h2>${heroCard(hero)}</section>` : '') +
     (!enAlbum && (rest.length || amazon.length) ? `<section class="more" aria-labelledby="own"><h2 id="own" class="label">${t('own')}</h2>` +
@@ -192,7 +214,7 @@ function render(pub, today, lang, src) {
     (pub.site.email ? `<p><a class="mail" href="mailto:${esc(pub.site.email)}">${esc(pub.site.email)}</a></p>` : '') + '</footer>';
 }
 
-if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, SUBSCRIBE, source, outbound, clickName, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, pickHero, render};
+if (typeof module !== 'undefined') module.exports = {LANGS, SOCIAL, SUBSCRIBE, source, outbound, clickName, day, adventStart, language, isTodo, hasTodo, window_, isLive, label, resolve, pending, pickHero, songOf, playOrder, isApple, render};
 if (typeof document !== 'undefined') {
   const pub = JSON.parse(document.getElementById('site-data').textContent);
   const main = document.querySelector('main');
@@ -206,7 +228,7 @@ if (typeof document !== 'undefined') {
     document.documentElement.lang = chosen;
     const d = document.querySelector('meta[name=description]');
     if (d) d.content = pub.texts.tagline[chosen];
-    main.innerHTML = render(pub, day(new Date(), zone), chosen, src);
+    main.innerHTML = render(pub, day(new Date(), zone), chosen, src, isApple(navigator.userAgent));
   };
   if (chosen !== 'cs' || src !== 'primo' || day(new Date(), zone) !== pub.day) paint();
   // Klik na odkaz → událost v počítadle (bez cookies). Když počítadlo neběží nebo ho blokuje prohlížeč, nic se nestane.
