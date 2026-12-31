@@ -141,7 +141,7 @@ test('pořadí: hlavička, hlavní karta, poslech, patička s AI textem, DD a e-
     assert.deepEqual([...listen.matchAll(/href="([^"]+)"/g)].map(m => new URL(m[1]).hostname), lang === 'cs' ? ['open.spotify.com', 'music.apple.com'] : ['open.spotify.com', 'music.apple.com', 'www.youtube.com', 'www.amazon.com']);
     const foot = s.slice(s.indexOf('<footer'));
     assert.match(foot, /alt="DD"/);
-    assert.match(foot, /mailto:draugskaldmusic@gmail\.com/);
+    assert.match(foot, /mailto:draugskald.music@gmail\.com/);
   }
   assert.match(html(data, '2026-12-09', 'cs'), /Texty, mytologické prameny, výběr i zvukový mastering vznikají ručně\. Hudební a obrazová podoba vzniká s pomocí AI nástrojů\./);
   assert.match(html(data, '2026-12-09', 'en'), /Lyrics, mythological sources, curation, and mastering are crafted by hand\. Music and visuals are created with the help of AI tools\./);
